@@ -50,7 +50,7 @@ export function AboutModal({ open, onClose, stats, conflictCount }: Props) {
           <h2 className="text-xl font-bold text-slate-100 mb-1">blu-skill-manage</h2>
           <div className="text-xs text-slate-500 mb-3">v{__APP_VERSION__}</div>
           <p className="text-sm text-slate-400 leading-relaxed max-w-xs">
-            在本机管理技能，查看近期使用记录。
+            一张卡片管理多端安装。比较版本、共享主目录、恢复备份，按工具查看使用记录。
           </p>
         </div>
 

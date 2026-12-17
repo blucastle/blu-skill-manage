@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { UsageSummary } from './Usage'
 import { SourceBadge, ScopeBadge, AgentBadge } from './SourceBadge'
+import { SharingPanel } from './SharingPanel'
 import { SkillEditor } from './SkillEditor'
 import { VersionHistory } from './VersionHistory'
 import type { Skill, Project } from '../hooks/useSkills'
@@ -9,6 +10,7 @@ interface SkillDetailProps {
   skill: Skill
   installations: Skill[]
   onSelect: (skill: Skill) => void
+  onRescan: () => Promise<void>
   projects: Project[]
   onClose: () => void
   onToggle: (skill: Skill, enabled: boolean) => Promise<void>
@@ -22,6 +24,7 @@ export function SkillDetail({
   skill,
   installations,
   onSelect,
+  onRescan,
   projects,
   onClose,
   onToggle,
@@ -196,12 +199,13 @@ export function SkillDetail({
               <select aria-label="当前安装位置" className="block mt-2 w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-slate-200"
                 value={skill.id} onChange={e => onSelect(installations.find(s => s.id === e.target.value)!)}>
                 {installations.map(s => <option key={s.id} value={s.id}>
-                  {s.cardId === skill.cardId ? '当前版本' : '其他版本'} · {s.agent} · {s.path}
+                  {s.cardId === skill.cardId ? '当前版本' : '其他版本'} · {s.agent} · {s.symlinkTarget ? '链接' : s.linked ? '主目录' : '独立目录'} · {s.path}
                 </option>)}
               </select>
             </label>
           )}
-          {skill.linked && <p className="text-xs text-indigo-400">此目录由多处共享，编辑会同时修改关联工具使用的内容。</p>}
+          {(skill.linked || skill.symlinkTarget) && !skill.problem && <p className="text-xs text-indigo-400">此目录由多处共享，编辑会同时修改关联工具使用的内容。</p>}
+          <SharingPanel skill={skill} onRescan={onRescan} />
           {skill.readOnly && (
             <p className="text-xs text-slate-400">此位置只读，请在来源工具中检查。</p>
           )}

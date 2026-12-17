@@ -122,7 +122,7 @@ function Workspace({ model }: { model: ReturnType<typeof useSkills> }) {
   }, [never])
 
   useEffect(() => {
-    if (!never || !selectedIds.size) return
+    if (!selectedIds.size) return
     const visible = new Set(skills.filter(skill => !skill.readOnly && !skill.status).map(skill => skill.id))
     const remaining = new Set([...selectedIds].filter(id => visible.has(id)))
     if (remaining.size !== selectedIds.size) {
@@ -240,6 +240,7 @@ function Workspace({ model }: { model: ReturnType<typeof useSkills> }) {
     return () => window.removeEventListener('keydown', handler)
   }, [selectMode, bulkDeleteConfirm])
 
+  const activeSkill = selectedSkill && (allSkills.find(s => s.id === selectedSkill.id) ?? selectedSkill)
   return (
     <>
       {/* Header */}
@@ -689,12 +690,13 @@ function Workspace({ model }: { model: ReturnType<typeof useSkills> }) {
       )}
 
       {/* Detail modal */}
-      {selectedSkill && (
+      {activeSkill && (
         <SkillDetail
-          key={selectedSkill.id}
-          installations={allSkills.filter(s => s.name === (allSkills.find(item => item.id === selectedSkill.id) ?? selectedSkill).name)}
+          key={activeSkill.id}
+          installations={allSkills.filter(s => s.name === activeSkill.name)}
           onSelect={setSelectedSkill}
-          skill={allSkills.find((skill) => skill.id === selectedSkill.id) ?? selectedSkill}
+          onRescan={scan}
+          skill={activeSkill}
           projects={projects}
           onClose={() => setSelectedSkill(null)}
           onToggle={async (skill, enabled) => {

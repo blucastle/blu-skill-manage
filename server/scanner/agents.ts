@@ -82,7 +82,7 @@ export interface AgentDef {
  *
  * 4. trae + trae-cn share `.trae/skills/` as project path. Attributed to
  *    `trae` (alphabetically first); trae-cn is distinguishable only via
- *    its unique global path or frontmatter override.
+ *    its unique global path.
  */
 export const AGENTS: AgentDef[] = [
   // Most popular first

@@ -38,7 +38,7 @@ export function SkillCard({ skill, onClick, selectMode, selected, onSelectToggle
   return (
     <div
       onClick={handleClick}
-      className={`group relative rounded-xl border p-4 cursor-pointer transition-all duration-200
+      className={`group relative flex flex-col rounded-xl border p-4 cursor-pointer transition-all duration-200
         ${selected
           ? 'border-indigo-500 bg-indigo-500/10 ring-2 ring-indigo-500/40'
           : skill.enabled
@@ -92,7 +92,7 @@ export function SkillCard({ skill, onClick, selectMode, selected, onSelectToggle
       </p>
 
       {/* Footer */}
-      <div className="flex items-center justify-between">
+      <div className="mt-auto flex items-center justify-between">
         <div className="flex items-center gap-1.5">
           <SourceBadge source={skill.source} />
           {skill.category && skill.category !== 'other' && (

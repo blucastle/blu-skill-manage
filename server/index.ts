@@ -6,6 +6,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import fs from 'fs'
 import { skillRoutes } from './routes/skills.js'
+import { sharingRoutes } from './routes/sharing.js'
 import { manageRoutes } from './routes/manage.js'
 import { versionRoutes } from './routes/versions.js'
 import { similarityRoutes } from './routes/similarity.js'
@@ -41,6 +42,7 @@ if (desktopToken) {
 }
 await app.register(skillRoutes)
 await app.register(manageRoutes)
+await app.register(sharingRoutes)
 await app.register(versionRoutes)
 await app.register(similarityRoutes)
 await app.register(trashRoutes)

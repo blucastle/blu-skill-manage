@@ -1,8 +1,8 @@
 {
   "name": "blu-skill-manage",
-  "version": "0.4.0-preview.5",
+  "version": "0.4.0-preview.6",
   "productName": "blu-skill-manage",
-  "description": "在桌面上查看和管理本机 AI 编程工具的 Skills",
+  "description": "跨 AI 工具的本地 Skills 管理器，支持多端共享、版本比对、备份恢复和使用统计",
   "private": true,
   "author": "blu-skill-manage contributors",
   "imports": {
@@ -24,7 +24,7 @@
     "vite.config.ts"
   ],
   "scripts": {
-    "test": "node --import tsx --test tests/usage.test.mjs",
+    "test": "node --import tsx --test tests/usage.test.mjs tests/sharing.test.mjs",
     "dev": "concurrently \"npm run dev:server\" \"npm run dev:web\"",
     "dev:server": "tsx watch server/index.ts",
     "dev:web": "vite",

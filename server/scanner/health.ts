@@ -170,19 +170,18 @@ export function computeHealth(
   const contentMap = new Map<string, Skill[]>()
   for (const s of skills) {
     if (!s.content || s.content.trim().length < 20) continue
-    // Simple hash: first 200 chars trimmed (avoids full hash for perf)
-    const sig = s.content.trim().slice(0, 200)
+    const sig = s.content.trim()
     const arr = contentMap.get(sig) || []
     arr.push(s)
     contentMap.set(sig, arr)
   }
-  const dupeGroups = [...contentMap.values()].filter((g) => g.length > 1)
+  const dupeGroups = [...contentMap.values()].filter(g => new Set(g.map(s => s.name)).size > 1)
   for (const group of dupeGroups) {
     diagnostics.push({
       type: 'duplicate_content',
-      severity: 'danger',
+      severity: 'info',
       title: `内容重复：${group.map((s) => s.name).join(', ')}`,
-      detail: `这 ${group.length} 个 Skill 的内容几乎完全相同，建议只保留一个。`,
+      detail: `这 ${group.length} 个 Skill 的SKILL.md 内容相同，脚本和工具配置可能不同，请按安装位置检查。`,
       affectedSkillIds: group.map((s) => s.id),
     })
   }

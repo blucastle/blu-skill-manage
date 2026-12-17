@@ -83,7 +83,7 @@ export async function classifyInstallations(skills: Skill[]) {
         s.agents = agents
         s.installCount = members.length
         s.linked = members.some(other => other.id !== s.id && other.realPath === s.realPath)
-        s.status = [...new Set(members.map(m => m.realPath))].length > 1 ? '多端安装'
+        s.status = s.problem ? undefined : new Set(members.map(m => m.realPath)).size > 1 ? '多端安装'
           : members.length > 1 || s.symlinkTarget ? '已共享' : undefined
         s.issues = []
         if (s.problem) s.issues.push(s.problem)

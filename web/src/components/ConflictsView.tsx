@@ -29,7 +29,7 @@ export function ConflictsView({ conflicts, onSkillClick, onDelete, busy }: Props
           <div className="text-right shrink-0 border-l border-amber-500/20 pl-4">
             <div className="text-3xl font-bold text-amber-300 tabular-nums leading-none">{conflicts.length}</div>
             <div className="text-[11px] uppercase tracking-wider text-amber-200 mt-1">待检查</div>
-            <div className="text-[11px] text-slate-400 mt-1">共 {total} 个 Skill</div>
+            <div className="text-[11px] text-slate-400 mt-1">共 {total} 个位置</div>
           </div>
         </div>
       </div>
