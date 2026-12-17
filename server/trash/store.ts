@@ -47,6 +47,7 @@ async function ensureRoot(): Promise<void> {
 }
 
 function entryDir(id: string): string {
+  if (!/^[a-z0-9-]+$/i.test(id)) throw new TrashNotFoundError(id)
   return path.join(trashRoot(), id)
 }
 
@@ -340,11 +341,8 @@ export async function purgeExpired(): Promise<number> {
   let removed = 0
   for (const id of dirs) {
     const meta = await readMeta(id)
-    if (!meta) {
-      // 坏掉的条目（没 meta）直接清理
-      await fs.rm(entryDir(id), { recursive: true, force: true }).catch(() => {})
-      continue
-    }
+    // An entry may still be moving or contain recoverable payload data.
+    if (!meta) continue
     if (new Date(meta.expiresAt).getTime() <= now) {
       await fs.rm(entryDir(id), { recursive: true, force: true }).catch(() => {})
       removed++

@@ -71,7 +71,7 @@ async function readDirRecursive(
   currentDir: string,
   result: Record<string, string>,
 ): Promise<void> {
-  let entries: Awaited<ReturnType<typeof fs.readdir>>
+  let entries: import('node:fs').Dirent[]
   try {
     entries = await fs.readdir(currentDir, { withFileTypes: true })
   } catch {
@@ -229,6 +229,7 @@ export async function getHistory(skillPath: string): Promise<VersionMeta[]> {
  * 获取某个版本的完整内容
  */
 export async function getVersion(skillPath: string, versionId: string): Promise<Version | null> {
+  if (typeof versionId !== 'string' || !/^[a-z0-9-]+$/i.test(versionId)) return null
   const dir = storeDir(skillPath)
   const filePath = path.join(dir, `${versionId}.json`)
   try {
@@ -340,6 +341,7 @@ export async function rollback(skillPath: string, versionId: string): Promise<bo
  * 删除某个版本
  */
 export async function deleteVersion(skillPath: string, versionId: string): Promise<boolean> {
+  if (typeof versionId !== 'string' || !/^[a-z0-9-]+$/i.test(versionId)) return false
   const dir = storeDir(skillPath)
   try {
     await fs.unlink(path.join(dir, `${versionId}.json`))

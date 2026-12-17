@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Layers3 } from 'lucide-react'
 
 interface Props {
   open: boolean
@@ -6,8 +7,6 @@ interface Props {
   stats: { total: number; global: number; project: number }
   conflictCount: number
 }
-
-const VERSION = '0.3.0'
 
 const LINKS = {
   x: 'https://x.com/PMbackttfuture',
@@ -35,7 +34,7 @@ export function AboutModal({ open, onClose, stats, conflictCount }: Props) {
       onClick={onClose}
     >
       <div
-        className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-8 shadow-2xl"
+        className="relative bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-8 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Close */}
@@ -52,13 +51,13 @@ export function AboutModal({ open, onClose, stats, conflictCount }: Props) {
 
         {/* Logo + title */}
         <div className="flex flex-col items-center text-center mb-6">
-          <div className="w-20 h-20 rounded-2xl bg-yellow-400 flex items-center justify-center text-slate-900 font-bold text-3xl shadow-lg shadow-yellow-400/30 mb-4">
-            黄
+          <div className="w-16 h-16 rounded-2xl bg-indigo-600 flex items-center justify-center text-white shadow-lg shadow-indigo-600/20 mb-4">
+            <Layers3 size={36} aria-hidden="true" />
           </div>
-          <h2 className="text-xl font-bold text-slate-100 mb-1">黄叔 · Skill Hub</h2>
-          <div className="text-xs text-slate-500 mb-3">v{VERSION}</div>
+          <h2 className="text-xl font-bold text-slate-100 mb-1">Skill Hub Desktop</h2>
+          <div className="text-xs text-slate-500 mb-3">v{__APP_VERSION__}</div>
           <p className="text-sm text-slate-400 leading-relaxed max-w-xs">
-            产品经理 · 折腾 AI + 效率工具
+            基于黄叔的开源项目 Skill Hub 开发
           </p>
         </div>
 
@@ -90,11 +89,11 @@ export function AboutModal({ open, onClose, stats, conflictCount }: Props) {
           rel="noreferrer"
           className="block w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-center text-sm font-medium text-white transition-all shadow-lg shadow-indigo-600/20"
         >
-          ⭐ 给项目点个 Star
+          查看黄叔的原项目
         </a>
 
         <p className="text-[10px] text-slate-600 text-center mt-4">
-          MIT License · 开源免费 · 欢迎 PR
+          原项目许可 · MIT
         </p>
       </div>
     </div>

@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import fs from 'fs/promises'
 import path from 'path'
 import os from 'os'
-import { invalidateCache } from './skills.js'
+import { currentScan, invalidateCache } from './skills.js'
 import { createSnapshot } from '../versioning/store.js'
 import { moveToTrash } from '../trash/store.js'
 
@@ -20,6 +20,26 @@ async function readSettings(): Promise<any> {
 
 async function writeSettings(settings: any): Promise<void> {
   await fs.writeFile(settingsPath, JSON.stringify(settings, null, 2), 'utf-8')
+}
+
+interface Transfer {
+  sourcePath: string
+  targetScope: 'global' | 'project'
+  projectPath?: string
+  skillName: string
+}
+
+async function resolveTransfer({ sourcePath, targetScope, projectPath, skillName }: Transfer) {
+  // The display name comes from untrusted frontmatter. It must be a single
+  // directory name on both Windows and POSIX.
+  if (typeof skillName !== 'string' || !skillName.trim() || /^\.+$/.test(skillName)
+    || /[\\/:\x00-\x1f]/.test(skillName)) return null
+  const { projects, skills } = await currentScan()
+  const skill = skills.find((s) => s.path === sourcePath)
+  if (!skill || await fs.realpath(sourcePath) !== skill.realPath) return null
+  const root = targetScope === 'global' ? homedir : projects.find((p) => p.path === projectPath)?.path
+  if (!root) return null
+  return { realSource: skill.realPath, targetDir: path.join(root, '.claude', 'skills', skillName) }
 }
 
 export async function manageRoutes(app: FastifyInstance) {
@@ -54,13 +74,19 @@ export async function manageRoutes(app: FastifyInstance) {
   app.put<{
     Params: { id: string }
     Body: { realPath: string; content: string }
-  }>('/api/skills/:id/content', async (req) => {
+  }>('/api/skills/:id/content', async (req, reply) => {
     const { realPath, content } = req.body
+    const { skills } = await currentScan()
+    if (!skills.some((s) => s.id === req.params.id && s.realPath === realPath)) {
+      return reply.code(400).send({ ok: false, error: 'Skill 路径已变更，请重新扫描' })
+    }
     const skillMdPath = path.join(realPath, 'SKILL.md')
 
     // Verify the file exists
     try {
-      await fs.access(skillMdPath)
+      if (await fs.realpath(skillMdPath) !== skillMdPath) {
+        return { ok: false, error: '无法覆盖链接到其他位置的 SKILL.md' }
+      }
     } catch {
       return { ok: false, error: 'SKILL.md not found' }
     }
@@ -83,32 +109,10 @@ export async function manageRoutes(app: FastifyInstance) {
   })
 
   // Copy skill to another location
-  app.post<{
-    Body: {
-      sourcePath: string
-      targetScope: 'global' | 'project'
-      projectPath?: string
-      skillName: string
-    }
-  }>('/api/skills/copy', async (req) => {
-    const { sourcePath, targetScope, projectPath, skillName } = req.body
-
-    let targetDir: string
-    if (targetScope === 'global') {
-      targetDir = path.join(homedir, '.claude', 'skills', skillName)
-    } else if (projectPath) {
-      targetDir = path.join(projectPath, '.claude', 'skills', skillName)
-    } else {
-      return { ok: false, error: 'Project path required for project scope' }
-    }
-
-    // Resolve source if symlink
-    let realSource: string
-    try {
-      realSource = await fs.realpath(sourcePath)
-    } catch {
-      realSource = sourcePath
-    }
+  app.post<{ Body: Transfer }>('/api/skills/copy', async (req) => {
+    const transfer = await resolveTransfer(req.body)
+    if (!transfer) return { ok: false, error: 'Skill 名称或路径无效，请重新扫描' }
+    const { realSource, targetDir } = transfer
 
     // Check if target already exists
     try {
@@ -125,31 +129,11 @@ export async function manageRoutes(app: FastifyInstance) {
   })
 
   // Move skill (copy + delete source)
-  app.post<{
-    Body: {
-      sourcePath: string
-      targetScope: 'global' | 'project'
-      projectPath?: string
-      skillName: string
-    }
-  }>('/api/skills/move', async (req) => {
-    const { sourcePath, targetScope, projectPath, skillName } = req.body
-
-    let targetDir: string
-    if (targetScope === 'global') {
-      targetDir = path.join(homedir, '.claude', 'skills', skillName)
-    } else if (projectPath) {
-      targetDir = path.join(projectPath, '.claude', 'skills', skillName)
-    } else {
-      return { ok: false, error: 'Project path required for project scope' }
-    }
-
-    let realSource: string
-    try {
-      realSource = await fs.realpath(sourcePath)
-    } catch {
-      realSource = sourcePath
-    }
+  app.post<{ Body: Transfer }>('/api/skills/move', async (req) => {
+    const { sourcePath } = req.body
+    const transfer = await resolveTransfer(req.body)
+    if (!transfer) return { ok: false, error: 'Skill 名称或路径无效，请重新扫描' }
+    const { realSource, targetDir } = transfer
 
     try {
       await fs.access(targetDir)
@@ -177,6 +161,10 @@ export async function manageRoutes(app: FastifyInstance) {
   }>('/api/skills/:id', async (req, reply) => {
     const skillPath = req.body.path
     const skillName = req.body.skillName
+    const { skills } = await currentScan()
+    if (!skills.some((s) => s.id === req.params.id && s.path === skillPath)) {
+      return reply.code(400).send({ ok: false, error: 'Skill 路径已变更，请重新扫描' })
+    }
 
     try {
       const meta = await moveToTrash(skillPath, skillName)
@@ -206,9 +194,11 @@ export async function manageRoutes(app: FastifyInstance) {
       error?: string
     }[] = []
 
+    const { skills } = await currentScan()
+    const paths = new Map(skills.map((s) => [s.id, s.path]))
     for (const item of items) {
-      if (!item || typeof item.path !== 'string') {
-        results.push({ id: item?.id || '(unknown)', ok: false, error: '参数不完整' })
+      if (!item || typeof item.path !== 'string' || paths.get(item.id) !== item.path) {
+        results.push({ id: item?.id || '(unknown)', ok: false, error: 'Skill 路径无效，请重新扫描' })
         continue
       }
       try {

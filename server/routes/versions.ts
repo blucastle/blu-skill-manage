@@ -8,9 +8,18 @@ import {
   rollback,
   deleteVersion,
 } from '../versioning/store.js'
-import { invalidateCache } from './skills.js'
+import { currentScan, invalidateCache } from './skills.js'
 
 export async function versionRoutes(app: FastifyInstance) {
+  app.addHook('preHandler', async (req, reply) => {
+    if (req.method !== 'POST') return
+    const { skillPath } = req.body as { skillPath: string }
+    const { skills } = await currentScan()
+    if (!skills.some((s) => s.path === skillPath || s.realPath === skillPath)) {
+      return reply.code(400).send({ ok: false, error: 'Skill 路径已变更，请重新扫描' })
+    }
+  })
+
   // 创建快照
   app.post<{
     Body: { skillPath: string; skillName: string; message: string }

@@ -21,6 +21,7 @@ export function useTheme() {
       root.classList.remove('light')
     }
     localStorage.setItem(STORAGE_KEY, theme)
+    window.dispatchEvent(new Event('skill-hub:preferences'))
   }, [theme])
 
   const toggle = useCallback(() => {

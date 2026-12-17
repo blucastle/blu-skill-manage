@@ -1,5 +1,3 @@
-const VERSION = '0.3.0'
-
 const LINKS = {
   x: 'https://x.com/PMbackttfuture',
   jike: 'https://web.okjike.com/u/E272054E-D904-4F13-A7EC-9ABD2CBF209E',
@@ -11,7 +9,7 @@ export function Footer({ onAboutClick }: { onAboutClick: () => void }) {
     <footer className="mt-16 pt-5 pb-6 border-t border-slate-800/60">
       <div className="max-w-[1400px] mx-auto px-6 flex flex-col sm:flex-row items-center justify-center gap-x-3 gap-y-2 text-[11px] text-slate-600">
         <span>
-          by{' '}
+          原作者{' '}
           <button
             onClick={onAboutClick}
             className="text-slate-400 font-medium hover:text-indigo-300 transition-colors"
@@ -20,7 +18,7 @@ export function Footer({ onAboutClick }: { onAboutClick: () => void }) {
           </button>
         </span>
         <span className="hidden sm:inline text-slate-800">·</span>
-        <span>v{VERSION}</span>
+        <span>Skill Hub Desktop v{__APP_VERSION__}</span>
         <span className="hidden sm:inline text-slate-800">·</span>
         <a
           href={LINKS.x}

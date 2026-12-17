@@ -52,7 +52,7 @@ export function useSkills() {
   const [categories, setCategories] = useState<CategorySummary[]>([])
   const [health, setHealth] = useState<HealthReport | null>(null)
   const [mergeSuggestions, setMergeSuggestions] = useState<MergeSuggestion[]>([])
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   const scan = useCallback(async () => {
@@ -60,7 +60,7 @@ export function useSkills() {
     setError(null)
     try {
       const res = await fetch('/api/scan')
-      if (!res.ok) throw new Error('Scan failed')
+      if (!res.ok) throw new Error(`本地服务返回 HTTP ${res.status}`)
       const data = await res.json()
       setAllSkills(data.skills)
       setSkills(data.skills)

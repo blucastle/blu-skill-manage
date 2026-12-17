@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify'
 import os from 'os'
 import { fullScan } from '../scanner/discovery.js'
+import { watchDiscoveredRoots } from '../scanner/watcher.js'
+import metadata from '#package' with { type: 'json' }
 import { AGENTS } from '../scanner/agents.js'
 import type { ScanResult } from '../types.js'
 
@@ -10,10 +12,16 @@ export function getCachedResult(): ScanResult | null {
   return cachedResult
 }
 
+export async function currentScan(): Promise<ScanResult> {
+  if (!cachedResult) cachedResult = await fullScan()
+  return cachedResult
+}
+
 export async function skillRoutes(app: FastifyInstance) {
   // Trigger full scan
   app.get('/api/scan', async () => {
     cachedResult = await fullScan()
+    watchDiscoveredRoots(cachedResult.scannedPaths.filter((root) => root.exists).map((root) => root.path))
     return cachedResult
   })
 
@@ -99,7 +107,7 @@ export async function skillRoutes(app: FastifyInstance) {
       cachedResult = await fullScan()
     }
     return {
-      version: '0.3.0',
+      version: metadata.version,
       node: process.version,
       platform: process.platform,
       cwd: process.cwd(),

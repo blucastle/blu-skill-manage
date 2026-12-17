@@ -8,7 +8,17 @@ const homedir = os.homedir()
 
 export type WatchCallback = (event: { type: string; path: string }) => void
 
-let watcher: chokidar.FSWatcher | null = null
+let watcher: ReturnType<typeof chokidar.watch> | null = null
+const watchedRoots = new Set<string>()
+
+export function watchDiscoveredRoots(paths: string[]) {
+  if (!watcher) return
+  for (const root of paths) {
+    if (watchedRoots.has(root)) continue
+    watcher.add(root)
+    watchedRoots.add(root)
+  }
+}
 
 export function startWatcher(callback: WatchCallback): void {
   if (watcher) return
@@ -28,9 +38,7 @@ export function startWatcher(callback: WatchCallback): void {
     }
   })
 
-  if (validPaths.length === 0) return
-
-  watcher = chokidar.watch(validPaths, {
+  watcher = chokidar.watch([], {
     depth: 2,
     ignoreInitial: true,
     persistent: true,
@@ -38,16 +46,22 @@ export function startWatcher(callback: WatchCallback): void {
   })
 
   watcher
+    .on('error', (error) => console.warn('技能目录监听失败', error))
     .on('add', (p) => callback({ type: 'add', path: p }))
     .on('change', (p) => callback({ type: 'change', path: p }))
     .on('unlink', (p) => callback({ type: 'unlink', path: p }))
     .on('addDir', (p) => callback({ type: 'addDir', path: p }))
-    .on('unlinkDir', (p) => callback({ type: 'unlinkDir', path: p }))
+    .on('unlinkDir', (p) => {
+      watchedRoots.delete(p)
+      callback({ type: 'unlinkDir', path: p })
+    })
+  watchDiscoveredRoots(validPaths)
 }
 
 export function stopWatcher(): void {
   if (watcher) {
     watcher.close()
+    watchedRoots.clear()
     watcher = null
   }
 }

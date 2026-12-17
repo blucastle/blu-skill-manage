@@ -11,7 +11,7 @@ import { versionRoutes } from './routes/versions.js'
 import { similarityRoutes } from './routes/similarity.js'
 import { trashRoutes } from './routes/trash.js'
 import { syncRoutes } from './routes/sync.js'
-import { startWatcher } from './scanner/watcher.js'
+import { startWatcher, stopWatcher } from './scanner/watcher.js'
 import { invalidateCache } from './routes/skills.js'
 import { fullScan } from './scanner/discovery.js'
 import { purgeExpired as purgeExpiredTrash } from './trash/store.js'
@@ -21,9 +21,24 @@ const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
 const app = Fastify({ logger: false })
+const desktopToken = process.env.SKILL_HUB_DESKTOP_TOKEN
+const parentPort = (process as NodeJS.Process & {
+  parentPort?: { postMessage(message: { type: 'ready'; port: number }): void }
+}).parentPort
 
-await app.register(cors, { origin: true })
+// Register the WebSocket hooks first so rejected upgrades also close their socket.
 await app.register(websocket)
+if (desktopToken) {
+  // Keep the credential out of subprocess environments (e.g. Git sync).
+  delete process.env.SKILL_HUB_DESKTOP_TOKEN
+  app.addHook('onRequest', async (request, reply) => {
+    if (request.headers['x-skill-hub-token'] !== desktopToken) {
+      return reply.code(403).send({ error: 'Forbidden' })
+    }
+  })
+} else {
+  await app.register(cors, { origin: true })
+}
 await app.register(skillRoutes)
 await app.register(manageRoutes)
 await app.register(versionRoutes)
@@ -72,8 +87,8 @@ startWatcher((event) => {
 const candidates = [
   path.resolve(__dirname, '../web'),          // dist/server/ → dist/web/ (production layout)
   path.resolve(__dirname, '../../dist/web'),   // server/ (dev) → project/dist/web/
-  path.resolve(process.cwd(), 'dist/web'),     // cwd/dist/web/
 ]
+if (!desktopToken) candidates.push(path.resolve(process.cwd(), 'dist/web'))
 
 const staticRoot = candidates.find((p) => {
   try {
@@ -105,6 +120,7 @@ if (staticRoot) {
 
 // Startup self-check: warn loudly if frontend is missing
 if (!staticRoot) {
+  if (desktopToken) throw new Error('缺少桌面应用界面文件，请重新安装。')
   console.warn(
     '\n\x1b[33m⚠️  Frontend build not found. Running in API-only mode.\x1b[0m',
   )
@@ -121,7 +137,9 @@ async function listenWithRetry(startPort: number): Promise<number> {
     const port = startPort + i
     try {
       await app.listen({ port, host: '127.0.0.1' })
-      return port
+      const address = app.server.address()
+      if (!address || typeof address === 'string') throw new Error('无法获取本地服务端口')
+      return address.port
     } catch (err: any) {
       if (err?.code === 'EADDRINUSE' && i < maxAttempts - 1) {
         console.warn(`\x1b[33m⚠️  Port ${port} in use, trying ${port + 1}...\x1b[0m`)
@@ -133,19 +151,10 @@ async function listenWithRetry(startPort: number): Promise<number> {
   throw new Error(`All ports ${startPort}-${startPort + maxAttempts - 1} in use`)
 }
 
-const basePort = parseInt(process.env.PORT || '3456')
+const basePort = desktopToken ? 0 : parseInt(process.env.PORT || '3456')
 
-try {
-  const actualPort = await listenWithRetry(basePort)
+async function showCliBanner(actualPort: number) {
   const url = `http://localhost:${actualPort}`
-
-  // Purge expired trash entries on startup (best-effort, non-blocking failures)
-  try {
-    const removed = await purgeExpiredTrash()
-    if (removed > 0) {
-      console.log(`\x1b[90m🗑  Purged ${removed} expired trash entr${removed === 1 ? 'y' : 'ies'}\x1b[0m`)
-    }
-  } catch {}
 
   // Run an initial scan so the banner shows real numbers
   let scanSummary = ''
@@ -178,6 +187,31 @@ try {
               : process.platform === 'win32' ? 'start'
               : 'xdg-open'
     exec(`${cmd} ${url}`, () => {})
+  }
+}
+
+async function shutdown() {
+  if (debounceTimer) clearTimeout(debounceTimer)
+  stopWatcher()
+  for (const socket of wsClients) socket.terminate()
+  await app.close()
+  process.exit(0)
+}
+
+try {
+  const port = await listenWithRetry(basePort)
+  if (desktopToken) {
+    process.once('SIGTERM', shutdown)
+    process.once('disconnect', shutdown)
+    // The window triggers its own scan. Don't block it on a redundant scan.
+    parentPort?.postMessage({ type: 'ready', port })
+  }
+  const removed = await purgeExpiredTrash().catch(() => 0)
+  if (!desktopToken) {
+    if (removed > 0) {
+      console.log(`\x1b[90m🗑  Purged ${removed} expired trash entr${removed === 1 ? 'y' : 'ies'}\x1b[0m`)
+    }
+    await showCliBanner(port)
   }
 } catch (err) {
   console.error('\x1b[31m❌ Failed to start server:\x1b[0m', err)

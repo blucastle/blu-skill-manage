@@ -1,4 +1,6 @@
 import { useEffect, useState, useCallback } from 'react'
+import { FolderSearch, Layers3 } from 'lucide-react'
+import { Diagnostics } from './components/Diagnostics'
 import { useSkills } from './hooks/useSkills'
 import { useWebSocket } from './hooks/useWebSocket'
 import { useTheme } from './hooks/useTheme'
@@ -52,6 +54,7 @@ function App() {
   useEffect(() => {
     try {
       localStorage.setItem('skill-hub:sidebar', sidebarOpen ? 'open' : 'closed')
+      window.dispatchEvent(new Event('skill-hub:preferences'))
     } catch {}
   }, [sidebarOpen])
 
@@ -253,15 +256,15 @@ function App() {
           <div className="flex items-center gap-4">
             <button
               onClick={() => setAboutOpen(true)}
-              title="关于黄叔"
+              title="关于 Skill Hub Desktop"
               className="flex items-center gap-3 group"
             >
-              <div className="w-9 h-9 rounded-xl bg-yellow-400 flex items-center justify-center text-slate-900 font-bold text-base shadow-lg shadow-yellow-400/20 group-hover:scale-105 group-hover:bg-yellow-300 transition-all">
-                黄
+              <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-lg shadow-indigo-600/20 group-hover:bg-indigo-500 transition-colors">
+                <Layers3 size={22} aria-hidden="true" />
               </div>
               <div className="text-left">
-                <h1 className="text-base font-bold text-slate-100 leading-tight group-hover:text-yellow-300 transition-colors">
-                  Skill 管理器
+                <h1 className="text-base font-bold text-slate-100 leading-tight group-hover:text-indigo-400 transition-colors">
+                  Skill Hub
                 </h1>
                 {lastUpdate && (
                   <p className="text-[11px] text-green-500/60">最近更新 {lastUpdate}</p>
@@ -334,7 +337,7 @@ function App() {
                   placeholder="搜索 Skills... (名称/描述)"
                   value={search}
                   onChange={(e) => handleSearch(e.target.value)}
-                  className="w-72 pl-9 pr-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-sm text-slate-200
+                  className="w-48 lg:w-64 xl:w-72 pl-9 pr-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-sm text-slate-200
                              placeholder:text-slate-600 focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/20 transition-all"
                 />
               </div>
@@ -386,14 +389,8 @@ function App() {
         {error && (
           <div className="mb-4 p-4 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
             <div className="font-semibold mb-2">扫描失败：{error}</div>
-            <div className="text-xs text-red-300/80">
-              排查步骤：
-              <ol className="list-decimal list-inside mt-1 space-y-0.5">
-                <li>访问 <a href="/api/debug" target="_blank" rel="noreferrer" className="underline">/api/debug</a> 查看服务端状态</li>
-                <li>打开浏览器 DevTools Console 看是否有网络错误</li>
-                <li>检查终端日志是否有 Node 错误</li>
-              </ol>
-            </div>
+            <p className="text-sm text-slate-300">请确认应用可以读取技能文件夹，然后重试。若仍然失败，请重新打开应用。</p>
+            <Diagnostics />
             <button
               onClick={scan}
               className="mt-3 px-3 py-1.5 bg-red-500/20 hover:bg-red-500/30 rounded text-red-200 text-xs"
@@ -602,14 +599,28 @@ function App() {
                       <span className="text-xs text-slate-600">扫描全局和项目目录中</span>
                     </div>
                   </div>
-                ) : skills.length === 0 && stats.total === 0 ? (
-                  <div className="flex items-center justify-center h-64">
-                    <div className="text-center">
-                      <div className="text-4xl mb-3">🔍</div>
-                      <p className="text-slate-300 mb-1">暂无 Skills</p>
-                      <p className="text-sm text-slate-500">点击「一键扫描」发现你的 Claude Skills</p>
-                    </div>
-                  </div>
+                ) : stats.total === 0 ? (
+                  !error && (
+                    <section className="flex flex-col items-center text-center py-16 px-4" aria-live="polite">
+                      <FolderSearch size={36} className="text-indigo-400 mb-4" aria-hidden="true" />
+                      <h2 className="text-lg font-semibold text-slate-100">还没找到本地技能</h2>
+                      <p className="text-sm text-slate-400 mt-2">
+                        把包含 SKILL.md 的技能文件夹放进对应工具的 skills 目录，再重新扫描。
+                      </p>
+                      <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-2 my-5 text-left text-sm text-slate-400">
+                        <dt>Claude Code</dt>
+                        <dd className="font-mono text-slate-300">~/.claude/skills/</dd>
+                        <dt>Codex</dt>
+                        <dd className="font-mono text-slate-300">~/.codex/skills/</dd>
+                      </dl>
+                      <button
+                        onClick={scan}
+                        className="rounded-lg bg-indigo-600 hover:bg-indigo-500 px-4 py-2 text-sm font-medium text-white"
+                      >
+                        重新扫描
+                      </button>
+                    </section>
+                  )
                 ) : (
                   <SkillGrid
                     skills={skills}
@@ -685,23 +696,27 @@ function App() {
       {/* Detail modal */}
       {selectedSkill && (
         <SkillDetail
-          skill={selectedSkill}
+          skill={allSkills.find((skill) => skill.id === selectedSkill.id) ?? selectedSkill}
           projects={projects}
           onClose={() => setSelectedSkill(null)}
           onToggle={async (skill, enabled) => {
-            await fetch(`/api/skills/${skill.id}/toggle`, {
+            const res = await fetch(`/api/skills/${skill.id}/toggle`, {
               method: 'PUT',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ enabled, skillName: skill.name }),
             })
+            const data = await res.json()
+            if (!res.ok || !data.ok) throw new Error(data.message || data.error || '操作失败')
             await scan()
           }}
           onSaveContent={async (skill, content) => {
-            await fetch(`/api/skills/${skill.id}/content`, {
+            const res = await fetch(`/api/skills/${skill.id}/content`, {
               method: 'PUT',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ realPath: skill.realPath, content }),
             })
+            const data = await res.json()
+            if (!res.ok || !data.ok) throw new Error(data.message || data.error || '保存失败')
             await scan()
           }}
           onCopy={async (skill, targetScope, projectPath) => {

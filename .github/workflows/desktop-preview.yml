@@ -1,0 +1,31 @@
+name: Desktop preview
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            target: mac
+            extension: dmg
+          - runner: windows-latest
+            target: win
+            extension: exe
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run package:${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Skill-Hub-Desktop-${{ matrix.target }}
+          path: out/*.${{ matrix.extension }}
+          if-no-files-found: error

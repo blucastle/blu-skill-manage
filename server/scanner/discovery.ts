@@ -76,7 +76,7 @@ async function scanSkillDir(
 ): Promise<Skill[]> {
   const skills: Skill[] = []
 
-  let entries: Awaited<ReturnType<typeof fs.readdir>>
+  let entries: import('node:fs').Dirent[]
   try {
     entries = await fs.readdir(skillDir, { withFileTypes: true })
   } catch {
@@ -298,7 +298,7 @@ async function discoverPluginSkillDirs(): Promise<string[]> {
 
   async function walk(dir: string, depth: number) {
     if (depth > 4) return
-    let entries: Awaited<ReturnType<typeof fs.readdir>>
+    let entries: import('node:fs').Dirent[]
     try {
       entries = await fs.readdir(dir, { withFileTypes: true })
     } catch {
@@ -353,7 +353,7 @@ function parseExtraPaths(): string[] {
   const raw = process.env.SKILL_HUB_EXTRA_PATHS
   if (!raw) return []
   return raw
-    .split(/[:,]/)
+    .split(process.platform === 'win32' ? /[;,]/ : /[:,]/)
     .map((p) => p.trim())
     .filter(Boolean)
     .map((p) => (p.startsWith('~') ? path.join(homedir, p.slice(1)) : p))

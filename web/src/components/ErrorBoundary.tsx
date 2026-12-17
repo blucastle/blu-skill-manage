@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react'
+import { Diagnostics } from './Diagnostics'
 
 interface Props {
   children: ReactNode
@@ -25,19 +26,10 @@ export class ErrorBoundary extends Component<Props, State> {
         <div className="min-h-screen bg-slate-950 text-slate-200 p-8 font-mono">
           <div className="max-w-3xl mx-auto">
             <h1 className="text-2xl font-bold text-red-400 mb-4">
-              ⚠️ Skill Hub crashed
+              无法显示 Skill Hub
             </h1>
             <p className="text-slate-400 mb-6">
-              前端崩溃了。请截图这段信息发给作者，或访问{' '}
-              <a
-                href="/api/debug"
-                target="_blank"
-                rel="noreferrer"
-                className="text-cyan-400 underline"
-              >
-                /api/debug
-              </a>{' '}
-              复制诊断 JSON。
+              请重新加载。如果问题持续出现，请查看下方的错误详情。
             </p>
             <div className="bg-slate-900 border border-red-500/30 rounded-lg p-4 mb-4">
               <div className="text-red-400 text-sm font-semibold mb-2">
@@ -46,6 +38,7 @@ export class ErrorBoundary extends Component<Props, State> {
               <pre className="text-xs text-slate-400 overflow-auto whitespace-pre-wrap">
                 {this.state.error.stack}
               </pre>
+              <Diagnostics />
             </div>
             <button
               onClick={() => {

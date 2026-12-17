@@ -11,19 +11,24 @@ export function SkillEditor({ skill, onSave, onClose }: SkillEditorProps) {
   const [content, setContent] = useState(skill.content)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const hasChanges = content !== skill.content
 
   const handleSave = async () => {
+    if (saving || !hasChanges) return
     setSaving(true)
+    setError(null)
+    setSaved(false)
     try {
       await onSave(content)
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
+    } catch (error) {
+      setError(error instanceof Error ? error.message : '请检查文件的写入权限后重试')
     } finally {
       setSaving(false)
     }
   }
-
-  const hasChanges = content !== skill.content
 
   return (
     <div
@@ -41,7 +46,7 @@ export function SkillEditor({ skill, onSave, onClose }: SkillEditorProps) {
             <p className="text-xs text-slate-500 mt-0.5 font-mono">{skill.realPath}/SKILL.md</p>
           </div>
           <div className="flex items-center gap-2">
-            {saved && (
+            {saved && !hasChanges && (
               <span className="text-xs text-green-400 animate-pulse">已保存</span>
             )}
             <button
@@ -61,11 +66,23 @@ export function SkillEditor({ skill, onSave, onClose }: SkillEditorProps) {
           </div>
         </div>
 
+        {error && (
+          <p role="alert" className="px-6 py-3 bg-red-500/10 text-red-400 text-sm break-words">
+            保存失败，{error}
+          </p>
+        )}
+
         {/* Editor */}
         <div className="flex-1 overflow-hidden">
           <textarea
             value={content}
             onChange={(e) => setContent(e.target.value)}
+            onKeyDown={(event) => {
+              if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+                event.preventDefault()
+                void handleSave()
+              }
+            }}
             spellCheck={false}
             className="w-full h-full min-h-[60vh] bg-slate-950 text-slate-200 font-mono text-sm p-6
                        resize-none focus:outline-none leading-relaxed"

@@ -1,0 +1,22 @@
+appId: app.skillhub.desktop
+productName: Skill Hub Desktop
+directories:
+  output: out
+files:
+  - desktop/*.cjs
+  - dist/web/**/*
+  - dist/server/**/*
+  - README.md
+artifactName: 'Skill-Hub-Desktop-${version}-${os}-${arch}.${ext}'
+mac:
+  category: public.app-category.developer-tools
+  icon: build/icon.icns
+  identity: "-"
+  target: dmg
+win:
+  icon: build/icon.png
+  target: nsis
+nsis:
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: true

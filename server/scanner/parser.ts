@@ -11,7 +11,8 @@ export interface ParsedSkill {
 
 export async function parseSkillMd(skillMdPath: string): Promise<ParsedSkill> {
   const raw = await fs.readFile(skillMdPath, 'utf-8')
-  const { data, content } = matter(raw)
+  // Skills may come from third parties. Never execute JavaScript frontmatter.
+  const { data, content } = matter(raw, { engines: { javascript: () => ({}) } })
 
   return {
     frontmatter: data as SkillFrontmatter,
