@@ -18,10 +18,10 @@ import { isSyncableSkill, materializeSkill, buildManifest, DEFAULT_GITIGNORE } f
  *   5. Clean up staging.
  */
 
-const README_CONTENT = `# Skill Hub Backup
+const README_CONTENT = `# blu-skill-manage Backup
 
 This archive is an offline backup of your Claude / Codex / universal skills,
-created by Skill Hub (https://github.com/Backtthefuture/huangshu).
+created by blu-skill-manage (https://github.com/blucastle/blu-skill-manage).
 
 Layout:
   <agent>/<skill-name>/SKILL.md
@@ -34,7 +34,7 @@ agent skills directory on your machine:
   - codex       → ~/.codex/skills/
   - universal   → ~/.agents/skills/
 
-Or: set up Skill Hub + connect a GitHub repo, push this content there, then
+Or: set up blu-skill-manage + connect a GitHub repo, push this content there, then
 use the "从 GitHub 下载" feature on your new machine.
 `
 
@@ -57,7 +57,7 @@ export async function buildExportTarball(skills: Skill[]): Promise<ExportResult 
   const excluded = skills.length - syncable.length
 
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')
-  const rootName = `skill-hub-backup-${stamp}`
+  const rootName = `blu-skill-manage-backup-${stamp}`
   const stagingBase = await fs.mkdtemp(path.join(os.tmpdir(), 'skillhub-export-'))
   const stagingRoot = path.join(stagingBase, rootName)
   await fs.mkdir(stagingRoot, { recursive: true })

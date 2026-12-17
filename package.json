@@ -1,16 +1,17 @@
 {
-  "name": "skill-hub-desktop",
-  "version": "0.4.0-preview.1",
-  "productName": "Skill Hub Desktop",
+  "name": "blu-skill-manage",
+  "version": "0.4.0-preview.2",
+  "productName": "blu-skill-manage",
   "description": "在桌面上查看和管理本机 AI 编程工具的 Skills",
   "private": true,
-  "author": "Skill Hub Desktop contributors",
+  "author": "blu-skill-manage contributors",
   "imports": {
     "#package": "./package.json"
   },
   "main": "desktop/main.cjs",
   "type": "module",
   "bin": {
+    "blu-skill-manage": "bin/cli.js",
     "claude-skill-hub": "bin/cli.js",
     "skill-hub": "bin/cli.js"
   },
@@ -25,6 +26,7 @@
     "vite.config.ts"
   ],
   "scripts": {
+    "test": "node --import tsx --test tests/usage.test.mjs",
     "dev": "concurrently \"npm run dev:server\" \"npm run dev:web\"",
     "dev:server": "tsx watch server/index.ts",
     "dev:web": "vite",

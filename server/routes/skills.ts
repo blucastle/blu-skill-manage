@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import os from 'os'
+import { recentUsage } from '../scanner/usage.js'
 import { fullScan } from '../scanner/discovery.js'
 import { watchDiscoveredRoots } from '../scanner/watcher.js'
 import metadata from '#package' with { type: 'json' }
@@ -23,6 +24,18 @@ export async function skillRoutes(app: FastifyInstance) {
     cachedResult = await fullScan()
     watchDiscoveredRoots(cachedResult.scannedPaths.filter((root) => root.exists).map((root) => root.path))
     return cachedResult
+  })
+
+  // History parsing runs separately so a cold log scan never delays the list.
+  app.get<{ Querystring: { days?: string } }>('/api/usage', async (request, reply) => {
+    const days = Number(request.query.days ?? 7)
+    if (![7, 14, 30].includes(days)) return reply.code(400).send({ error: '统计范围无效' })
+    const site = request.headers['sec-fetch-site']
+    if (site && site !== 'same-origin' && site !== 'none') {
+      return reply.code(403).send({ error: 'Forbidden' })
+    }
+    reply.header('Cache-Control', 'no-store')
+    return recentUsage((await currentScan()).skills, days)
   })
 
   // Get all skills (with optional filters)

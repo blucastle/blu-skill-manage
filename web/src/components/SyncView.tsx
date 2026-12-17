@@ -75,7 +75,7 @@ function ExportSection() {
       const url = URL.createObjectURL(blob)
       const cd = res.headers.get('Content-Disposition') || ''
       const match = cd.match(/filename="([^"]+)"/)
-      const filename = match?.[1] || 'skill-hub-backup.tar.gz'
+      const filename = match?.[1] || 'blu-skill-manage-backup.tar.gz'
       const a = document.createElement('a')
       a.href = url
       a.download = filename
@@ -83,7 +83,7 @@ function ExportSection() {
       a.click()
       document.body.removeChild(a)
       URL.revokeObjectURL(url)
-      console.info(`[skill-hub] exported ${skillCount} skills as ${filename}`)
+      console.info(`[blu-skill-manage] exported ${skillCount} skills as ${filename}`)
     } catch (e: any) {
       setError(e?.message || '导出失败')
     } finally {

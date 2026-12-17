@@ -10,7 +10,7 @@ const pkgRoot = path.resolve(__dirname, '..')
 const serverEntry = path.join(pkgRoot, 'dist', 'server', 'index.js')
 
 if (!fs.existsSync(serverEntry)) {
-  console.error('\x1b[31m[claude-skill-hub] Build output missing.\x1b[0m')
+  console.error('\x1b[31m[blu-skill-manage] Build output missing.\x1b[0m')
   console.error('Expected:', serverEntry)
   console.error('Run `npm run build` in the package directory, or reinstall.')
   process.exit(1)

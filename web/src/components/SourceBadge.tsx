@@ -28,7 +28,7 @@ export function AgentBadge({ agent }: { agent: string }) {
   return (
     <span
       title={meta.name}
-      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium ring-1 ${meta.color.bg} ${meta.color.text} ${meta.color.ring}`}
+      className={`agent-badge inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium ring-1 ${meta.color.bg} ${meta.color.text} ${meta.color.ring}`}
     >
       <span>{meta.icon}</span>
       <span className="truncate max-w-[80px]">{meta.name}</span>

@@ -6,6 +6,8 @@ export type AgentId =
   | 'augment'
   | 'bob'
   | 'cline'
+  | 'workbuddy'
+  | 'zcode'
   | 'codebuddy'
   | 'codex'
   | 'commandcode'
@@ -89,6 +91,8 @@ export const AGENT_META: Record<AgentId, AgentMeta> = {
   antigravity:      { id: 'antigravity',    name: 'Antigravity',     icon: '🌌',  color: c.purple },
   augment:          { id: 'augment',        name: 'Augment',         icon: '⚡',  color: c.amber },
   bob:              { id: 'bob',            name: 'IBM Bob',         icon: '🤝',  color: c.cyan },
+  workbuddy:        { id: 'workbuddy',      name: 'WorkBuddy',       icon: '💼',  color: c.teal },
+  zcode:            { id: 'zcode',          name: 'ZCode',           icon: '⚡',  color: c.amber },
   codebuddy:        { id: 'codebuddy',      name: 'CodeBuddy',       icon: '👥',  color: c.green },
   openclaw:         { id: 'openclaw',       name: 'OpenClaw',        icon: '🦀',  color: c.red },
   universal:        { id: 'universal',      name: 'Universal',       icon: '🌐',  color: c.indigo },
@@ -145,6 +149,8 @@ export const AGENT_ORDER: AgentId[] = [
   'augment',
   'bob',
   'cline',
+  'workbuddy',
+  'zcode',
   'codebuddy',
   'commandcode',
   'cortex',

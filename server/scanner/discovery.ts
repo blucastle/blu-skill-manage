@@ -1,4 +1,5 @@
 import fs from 'fs/promises'
+import { glob } from 'glob'
 import path from 'path'
 import os from 'os'
 import crypto from 'crypto'
@@ -159,7 +160,8 @@ async function scanSkillDir(
       frontmatter: safeFrontmatter as any,
       content: toSafeString(rawContent || content),
       files,
-      enabled: disabledSkills ? !disabledSkills.has(skillName) : true,
+      readOnly: scope === 'plugin' && agent === 'zcode',
+      enabled: resolvedAgent !== 'claude-code' || !disabledSkills?.has(skillName),
       hasConflict: false,
       lastModified,
     })
@@ -216,6 +218,7 @@ async function discoverProjects(): Promise<{ name: string; path: string }[]> {
   const commonDirs = [
     path.join(homedir, 'Documents'),
     path.join(homedir, 'Projects'),
+    path.join(homedir, 'Project'),
     path.join(homedir, 'Developer'),
     path.join(homedir, 'Code'),
     path.join(homedir, 'code'),
@@ -244,7 +247,7 @@ async function discoverProjects(): Promise<{ name: string; path: string }[]> {
 
   // 3. CWD + walk up 3 levels — skip the user's home directory, whose
   //    `.claude/skills/` etc. are the *global* paths, not project paths.
-  //    Running `skill-hub` from home otherwise causes every global skill to
+  //    Running `blu-skill-manage` from home otherwise causes every global skill to
   //    be double-counted as "lhc (cwd)/<agent>" in the scan report.
   let cwd = process.cwd()
   for (let i = 0; i < 4; i++) {
@@ -408,6 +411,20 @@ export async function fullScan(): Promise<ScanResult> {
     allSkills.push(
       ...(await scanAndReport(`plugin:${pluginName}`, pluginDir, 'plugin', 'claude-code')),
     )
+  }
+
+  // ZCode keeps several versions in its plugin cache. Only display the latest
+  // local copy of each plugin, without treating cached files as user skills.
+  const cache = path.join(homedir, '.zcode', 'cli', 'plugins', 'cache')
+  if (await dirExists(cache)) {
+    const dirs = await glob('*/*/*/skills', { cwd: cache, posix: true }).catch(() => [])
+    const found = new Set<string>()
+    for (const dir of dirs.sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))) {
+      const key = dir.split('/').slice(0, 2).join('/')
+      if (found.has(key)) continue
+      found.add(key)
+      allSkills.push(...await scanAndReport('plugin:zcode:' + key, path.join(cache, dir), 'plugin', 'zcode'))
+    }
   }
 
   // 3. Project skills — for each project, scan every agent's project paths

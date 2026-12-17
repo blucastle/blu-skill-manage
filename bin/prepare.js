@@ -19,10 +19,10 @@ if (process.env.SKILL_HUB_SKIP_BUILD === '1') {
   process.exit(0)
 }
 
-console.log('[claude-skill-hub] Building frontend and server (first run)...')
+console.log('[blu-skill-manage] Building frontend and server (first run)...')
 try {
   execSync('npm run build', { cwd: root, stdio: 'inherit' })
 } catch (err) {
-  console.error('[claude-skill-hub] Build failed:', err.message)
+  console.error('[blu-skill-manage] Build failed:', err.message)
   process.exit(1)
 }

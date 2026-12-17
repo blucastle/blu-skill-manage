@@ -161,7 +161,7 @@ function looksLikeText(buf: Buffer): boolean {
  * things that are almost never intentionally checked in, but keeps images and
  * docs since many skills have templates with them.
  */
-export const DEFAULT_GITIGNORE = `# Skill Hub — default ignore patterns
+export const DEFAULT_GITIGNORE = `# blu-skill-manage — default ignore patterns
 # Local caches
 node_modules/
 __pycache__/
@@ -188,7 +188,7 @@ Thumbs.db
  */
 export interface VaultManifest {
   schemaVersion: 1
-  generator: 'skill-hub'
+  generator: 'blu-skill-manage'
   lastUploadAt: string
   lastUploadHostname: string
 }
@@ -196,7 +196,7 @@ export interface VaultManifest {
 export function buildManifest(hostname: string): VaultManifest {
   return {
     schemaVersion: 1,
-    generator: 'skill-hub',
+    generator: 'blu-skill-manage',
     lastUploadAt: new Date().toISOString(),
     lastUploadHostname: hostname,
   }

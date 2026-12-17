@@ -8,6 +8,8 @@ export type AgentId =
   | 'augment'
   | 'bob'
   | 'cline'
+  | 'workbuddy'
+  | 'zcode'
   | 'codebuddy'
   | 'codex'
   | 'commandcode'
@@ -96,7 +98,7 @@ export const AGENTS: AgentDef[] = [
     name: 'Cursor',
     icon: '🖱️',
     globalPaths: ['.cursor/skills'],
-    projectPaths: [],
+    projectPaths: ['.cursor/skills'],
   },
   {
     id: 'codex',
@@ -176,6 +178,20 @@ export const AGENTS: AgentDef[] = [
     icon: '🧭',
     globalPaths: [],
     projectPaths: [],
+  },
+  {
+    id: 'workbuddy',
+    name: 'WorkBuddy',
+    icon: '💼',
+    globalPaths: ['.workbuddy/skills'],
+    projectPaths: ['.workbuddy/skills'],
+  },
+  {
+    id: 'zcode',
+    name: 'ZCode',
+    icon: '⚡',
+    globalPaths: ['.zcode/skills'],
+    projectPaths: ['.zcode/skills'],
   },
   {
     id: 'codebuddy',

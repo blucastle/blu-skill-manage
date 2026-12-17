@@ -150,10 +150,10 @@ function ConflictRow({
         </button>
         <button
           onClick={() => onDelete(skill)}
-          disabled={isBusy}
+          disabled={isBusy || skill.readOnly}
           className="px-2.5 py-1 rounded-md text-[11px] bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-300 transition-colors disabled:opacity-40"
         >
-          {isBusy ? '处理中...' : '移到回收站'}
+          {skill.readOnly ? '只读' : isBusy ? '处理中...' : '移到回收站'}
         </button>
       </div>
     </div>

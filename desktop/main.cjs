@@ -78,7 +78,7 @@ function startService(win) {
     const { response } = await dialog.showMessageBox({
       type: 'error',
       title: app.name,
-      message: '无法连接 Skill Hub 本地服务',
+      message: '无法连接 blu-skill-manage 本地服务',
       detail,
       buttons: ['重新启动服务', '退出'],
       defaultId: 0,
@@ -92,7 +92,7 @@ function startService(win) {
   win.once('closed', stop)
   try {
     child = utilityProcess.fork(path.join(app.getAppPath(), 'dist/server/index.js'), [], {
-      serviceName: 'Skill Hub',
+      serviceName: 'blu-skill-manage',
       env: {
         ...process.env,
         PORT: '0',
@@ -139,7 +139,7 @@ function showWindow() {
     mainWindow.focus()
     return
   }
-  const isolated = session.fromPartition('skill-hub-desktop')
+  const isolated = session.fromPartition('blu-skill-manage')
   isolated.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
   isolated.setPermissionCheckHandler(() => false)
   mainWindow = new BrowserWindow({
@@ -172,7 +172,7 @@ function showWindow() {
   startService(mainWindow)
 }
 
-app.setName('Skill Hub Desktop')
+app.setName('blu-skill-manage')
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {

@@ -18,6 +18,7 @@ export interface Skill {
   frontmatter: Record<string, any>
   content: string
   files: string[]
+  readOnly?: boolean
   enabled: boolean
   hasConflict: boolean
   lastModified: string

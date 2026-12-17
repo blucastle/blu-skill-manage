@@ -1,3 +1,4 @@
+import { UsageProvider, UsageToolbar } from './components/Usage'
 import { useEffect, useState, useCallback } from 'react'
 import { FolderSearch, Layers3 } from 'lucide-react'
 import { Diagnostics } from './components/Diagnostics'
@@ -30,7 +31,6 @@ function App() {
   const [agentFilter, setAgentFilter] = useState('all')
   const [categoryFilter, setCategoryFilter] = useState('all')
   const [projectFilter, setProjectFilter] = useState('all')
-  const [conflictOnly, setConflictOnly] = useState(false)
   const [search, setSearch] = useState('')
   const [groupBy, setGroupBy] = useState<GroupBy>('scope')
   const [selectedSkill, setSelectedSkill] = useState<Skill | null>(null)
@@ -88,55 +88,21 @@ function App() {
     ),
   )
 
-  const applyFilters = useCallback(
-    (overrides?: { scope?: string; source?: string; agent?: string; category?: string; project?: string; search?: string; conflictOnly?: boolean }) => {
-      filterSkills({
-        scope: overrides?.scope ?? scopeFilter,
-        source: overrides?.source ?? sourceFilter,
-        agent: overrides?.agent ?? agentFilter,
-        category: overrides?.category ?? categoryFilter,
-        project: overrides?.project ?? projectFilter,
-        search: overrides?.search ?? search,
-        conflictOnly: overrides?.conflictOnly ?? conflictOnly,
-      })
-    },
-    [filterSkills, scopeFilter, sourceFilter, agentFilter, categoryFilter, projectFilter, search, conflictOnly],
-  )
+  useEffect(() => {
+    filterSkills({
+      scope: scopeFilter, source: sourceFilter, agent: agentFilter,
+      category: categoryFilter, project: projectFilter, search,
+    })
+  }, [filterSkills, scopeFilter, sourceFilter, agentFilter, categoryFilter, projectFilter, search])
 
-  const handleScopeChange = (v: string) => {
-    setScopeFilter(v)
+  const handleScopeChange = (scope: string) => {
+    setScopeFilter(scope)
     setProjectFilter('all')
-    applyFilters({ scope: v, project: 'all' })
   }
 
-  const handleSourceChange = (v: string) => {
-    setSourceFilter(v)
-    applyFilters({ source: v })
-  }
-
-  const handleAgentChange = (v: string) => {
-    setAgentFilter(v)
-    applyFilters({ agent: v })
-  }
-
-  const handleCategoryChange = (v: string) => {
-    setCategoryFilter(v)
-    applyFilters({ category: v })
-  }
-
-  const handleProjectChange = (v: string) => {
-    setProjectFilter(v)
-    if (v !== 'all') {
-      setScopeFilter('all')
-      applyFilters({ project: v, scope: 'all' })
-    } else {
-      applyFilters({ project: v })
-    }
-  }
-
-  const handleSearch = (q: string) => {
-    setSearch(q)
-    applyFilters({ search: q })
+  const handleProjectChange = (project: string) => {
+    setProjectFilter(project)
+    if (project !== 'all') setScopeFilter('all')
   }
 
   // Batch selection handlers
@@ -158,7 +124,7 @@ function App() {
   }, [])
 
   const selectAllVisible = () => {
-    setSelectedIds(new Set(skills.map((s) => s.id)))
+    setSelectedIds(new Set(skills.filter((s) => !s.readOnly).map((s) => s.id)))
   }
 
   const clearSelection = () => {
@@ -249,22 +215,22 @@ function App() {
   }, [selectMode, bulkDeleteConfirm])
 
   return (
-    <div className="min-h-screen bg-slate-950">
+    <UsageProvider skills={allSkills}>
       {/* Header */}
       <header className="border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md sticky top-0 z-40">
         <div className="max-w-[1400px] mx-auto px-6 py-3.5 flex items-center justify-between">
           <div className="flex items-center gap-4">
             <button
               onClick={() => setAboutOpen(true)}
-              title="关于 Skill Hub Desktop"
+              title="关于 blu-skill-manage"
               className="flex items-center gap-3 group"
             >
               <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-lg shadow-indigo-600/20 group-hover:bg-indigo-500 transition-colors">
                 <Layers3 size={22} aria-hidden="true" />
               </div>
               <div className="text-left">
-                <h1 className="text-base font-bold text-slate-100 leading-tight group-hover:text-indigo-400 transition-colors">
-                  Skill Hub
+                <h1 className="whitespace-nowrap text-base font-bold text-slate-100 leading-tight group-hover:text-indigo-400 transition-colors">
+                  blu-skill-manage
                 </h1>
                 {lastUpdate && (
                   <p className="text-[11px] text-green-500/60">最近更新 {lastUpdate}</p>
@@ -336,7 +302,7 @@ function App() {
                   type="text"
                   placeholder="搜索 Skills... (名称/描述)"
                   value={search}
-                  onChange={(e) => handleSearch(e.target.value)}
+                  onChange={(e) => setSearch(e.target.value)}
                   className="w-48 lg:w-64 xl:w-72 pl-9 pr-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-sm text-slate-200
                              placeholder:text-slate-600 focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/20 transition-all"
                 />
@@ -429,7 +395,7 @@ function App() {
                 type="text"
                 placeholder="搜索 Skills..."
                 value={search}
-                onChange={(e) => handleSearch(e.target.value)}
+                onChange={(e) => setSearch(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-sm text-slate-200
                            placeholder:text-slate-600 focus:outline-none focus:border-indigo-500/50 transition-colors"
               />
@@ -447,17 +413,18 @@ function App() {
                   categoryFilter={categoryFilter}
                   projectFilter={projectFilter}
                   onScopeChange={handleScopeChange}
-                  onSourceChange={handleSourceChange}
-                  onAgentChange={handleAgentChange}
-                  onCategoryChange={handleCategoryChange}
+                  onSourceChange={setSourceFilter}
+                  onAgentChange={setAgentFilter}
+                  onCategoryChange={setCategoryFilter}
                   onProjectChange={handleProjectChange}
                 />
               )}
 
               {/* Main */}
               <main className="flex-1 min-w-0">
+                {stats.total > 0 && <UsageToolbar />}
                 {/* Toolbar */}
-                <div className="flex items-center justify-between mb-4">
+                <div className="flex flex-wrap items-center gap-2 justify-between mb-4">
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => setSidebarOpen((v) => !v)}
@@ -753,7 +720,7 @@ function App() {
           }}
         />
       )}
-    </div>
+    </UsageProvider>
   )
 }
 

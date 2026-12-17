@@ -22,7 +22,7 @@ function headers(token: string): Record<string, string> {
     Accept: 'application/vnd.github+json',
     Authorization: `Bearer ${token}`,
     'X-GitHub-Api-Version': '2022-11-28',
-    'User-Agent': 'skill-hub',
+    'User-Agent': 'blu-skill-manage',
   }
 }
 

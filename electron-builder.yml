@@ -1,5 +1,5 @@
-appId: app.skillhub.desktop
-productName: Skill Hub Desktop
+appId: app.blucastle.blu-skill-manage
+productName: blu-skill-manage
 directories:
   output: out
 files:
@@ -7,7 +7,7 @@ files:
   - dist/web/**/*
   - dist/server/**/*
   - README.md
-artifactName: 'Skill-Hub-Desktop-${version}-${os}-${arch}.${ext}'
+artifactName: 'blu-skill-manage-${version}-${os}-${arch}.${ext}'
 mac:
   category: public.app-category.developer-tools
   icon: build/icon.icns

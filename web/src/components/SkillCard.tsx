@@ -1,3 +1,4 @@
+import { UsageSummary } from './Usage'
 import { SourceBadge, ScopeBadge, AgentBadge } from './SourceBadge'
 import { CategoryBadge } from './CategoryBadge'
 import type { Skill } from '../hooks/useSkills'
@@ -92,6 +93,7 @@ export function SkillCard({ skill, onClick, selectMode, selected, onSelectToggle
           )}
         </div>
         <div className="flex items-center gap-2 text-xs text-slate-500">
+          {skill.readOnly && <span>缓存只读</span>}
           {skill.symlinkTarget && (
             <span title={`→ ${skill.symlinkTarget}`}>🔗</span>
           )}
@@ -103,6 +105,7 @@ export function SkillCard({ skill, onClick, selectMode, selected, onSelectToggle
           )}
         </div>
       </div>
+      <UsageSummary id={skill.id} />
     </div>
   )
 }

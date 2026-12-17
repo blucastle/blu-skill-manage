@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import fs from 'fs/promises'
 import path from 'path'
 import os from 'os'
+import { AGENTS } from '../scanner/agents.js'
 import { currentScan, invalidateCache } from './skills.js'
 import { createSnapshot } from '../versioning/store.js'
 import { moveToTrash } from '../trash/store.js'
@@ -37,9 +38,14 @@ async function resolveTransfer({ sourcePath, targetScope, projectPath, skillName
   const { projects, skills } = await currentScan()
   const skill = skills.find((s) => s.path === sourcePath)
   if (!skill || await fs.realpath(sourcePath) !== skill.realPath) return null
+  if (skill.readOnly) return null
   const root = targetScope === 'global' ? homedir : projects.find((p) => p.path === projectPath)?.path
   if (!root) return null
-  return { realSource: skill.realPath, targetDir: path.join(root, '.claude', 'skills', skillName) }
+  const agent = AGENTS.find((item) => item.id === skill.agent)
+  const location = targetScope === 'global' ? agent?.globalPaths[0] : agent?.projectPaths[0]
+  // Agents without their own project directory can share the universal path.
+  const fallback = ['codex', 'github-copilot', 'gemini-cli'].includes(skill.agent) ? '.agents/skills' : '.claude/skills'
+  return { realSource: skill.realPath, targetDir: path.join(root, location ?? fallback, skillName) }
 }
 
 export async function manageRoutes(app: FastifyInstance) {
@@ -49,6 +55,10 @@ export async function manageRoutes(app: FastifyInstance) {
     Body: { enabled: boolean; skillName: string }
   }>('/api/skills/:id/toggle', async (req) => {
     const { enabled, skillName } = req.body
+    const { skills } = await currentScan()
+    if (!skills.some((s) => s.id === req.params.id && s.name === skillName && s.agent === 'claude-code')) {
+      return { ok: false, error: '仅支持切换 Claude Code 技能的启用状态' }
+    }
     const settings = await readSettings()
 
     if (!settings.permissions) settings.permissions = {}
@@ -77,7 +87,7 @@ export async function manageRoutes(app: FastifyInstance) {
   }>('/api/skills/:id/content', async (req, reply) => {
     const { realPath, content } = req.body
     const { skills } = await currentScan()
-    if (!skills.some((s) => s.id === req.params.id && s.realPath === realPath)) {
+    if (!skills.some((s) => s.id === req.params.id && s.realPath === realPath && !s.readOnly)) {
       return reply.code(400).send({ ok: false, error: 'Skill 路径已变更，请重新扫描' })
     }
     const skillMdPath = path.join(realPath, 'SKILL.md')
@@ -162,7 +172,7 @@ export async function manageRoutes(app: FastifyInstance) {
     const skillPath = req.body.path
     const skillName = req.body.skillName
     const { skills } = await currentScan()
-    if (!skills.some((s) => s.id === req.params.id && s.path === skillPath)) {
+    if (!skills.some((s) => s.id === req.params.id && s.path === skillPath && !s.readOnly)) {
       return reply.code(400).send({ ok: false, error: 'Skill 路径已变更，请重新扫描' })
     }
 
@@ -195,7 +205,7 @@ export async function manageRoutes(app: FastifyInstance) {
     }[] = []
 
     const { skills } = await currentScan()
-    const paths = new Map(skills.map((s) => [s.id, s.path]))
+    const paths = new Map(skills.filter((s) => !s.readOnly).map((s) => [s.id, s.path]))
     for (const item of items) {
       if (!item || typeof item.path !== 'string' || paths.get(item.id) !== item.path) {
         results.push({ id: item?.id || '(unknown)', ok: false, error: 'Skill 路径无效，请重新扫描' })

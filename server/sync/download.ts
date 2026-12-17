@@ -1,5 +1,7 @@
 import fs from 'fs/promises'
 import path from 'path'
+import os from 'node:os'
+import { AGENTS } from '../scanner/agents.js'
 import crypto from 'crypto'
 import type { Skill } from '../types.js'
 import type { SyncConfig } from './config.js'
@@ -232,21 +234,10 @@ export async function computeDownloadListing(
  * agent → path map as the scanner, picking the first global path for each
  * agent (or a sensible default for universal).
  */
-function localTargetDir(agent: string, name: string): string {
-  const home = process.env.HOME || process.env.USERPROFILE || ''
-  // This mirrors server/scanner/agents.ts's global paths. Keep in sync manually.
-  const agentHomePath: Record<string, string> = {
-    'claude-code': '.claude/skills',
-    codex: '.codex/skills',
-    antigravity: '.gemini/antigravity/skills',
-    augment: '.augment/skills',
-    bob: '.bob/skills',
-    openclaw: '.openclaw/skills',
-    codebuddy: '.codebuddy/skills',
-    universal: '.agents/skills',
-  }
-  const agentDir = agentHomePath[agent] || '.claude/skills'
-  return path.join(home, agentDir, name)
+function localTargetDir(agent: string, name: string): string | null {
+  const root = AGENTS.find((item) => item.id === agent)?.globalPaths[0]
+  if (!root || !name.trim() || /^\.+$/.test(name) || /[\\/:\x00-\x1f]/.test(name)) return null
+  return path.join(os.homedir(), root, name)
 }
 
 /**
@@ -272,6 +263,7 @@ export async function applyDownload(
     const name = nameParts.join('/')
     if (!agent || !name) continue
     const targetDir = localTargetDir(agent, name)
+    if (!targetDir) return { ok: false, error: "无法确定该技能的安装目录" }
 
     // Read every file for this skill from the vault
     const allFiles = await listVaultFiles(vaultPath)

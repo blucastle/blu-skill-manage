@@ -54,7 +54,7 @@ export function AboutModal({ open, onClose, stats, conflictCount }: Props) {
           <div className="w-16 h-16 rounded-2xl bg-indigo-600 flex items-center justify-center text-white shadow-lg shadow-indigo-600/20 mb-4">
             <Layers3 size={36} aria-hidden="true" />
           </div>
-          <h2 className="text-xl font-bold text-slate-100 mb-1">Skill Hub Desktop</h2>
+          <h2 className="text-xl font-bold text-slate-100 mb-1">blu-skill-manage</h2>
           <div className="text-xs text-slate-500 mb-3">v{__APP_VERSION__}</div>
           <p className="text-sm text-slate-400 leading-relaxed max-w-xs">
             基于黄叔的开源项目 Skill Hub 开发

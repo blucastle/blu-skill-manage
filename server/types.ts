@@ -33,6 +33,7 @@ export interface Skill {
   frontmatter: SkillFrontmatter
   content: string
   files: string[]
+  readOnly?: boolean
   enabled: boolean
   hasConflict: boolean
   lastModified: string

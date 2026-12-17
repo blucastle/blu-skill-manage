@@ -89,7 +89,7 @@ export async function runGit(args: string[], opts: RunOpts = {}): Promise<GitRes
       resolve({
         code: timedOut ? -1 : (code ?? -1),
         stdout,
-        stderr: timedOut ? stderr + '\n[skill-hub] git command timed out' : stderr,
+        stderr: timedOut ? stderr + '\n[blu-skill-manage] git command timed out' : stderr,
       })
     })
 
@@ -267,8 +267,8 @@ export async function ensureVault(config: SyncConfig): Promise<{ ok: true; statu
       return { ok: false, error: `git remote add 失败: ${addRemote.stderr}` }
     }
     // Configure local committer identity so commits don't need global git config
-    await runGit(['config', 'user.name', 'Skill Hub'], { cwd: vaultPath })
-    await runGit(['config', 'user.email', 'skill-hub@localhost'], { cwd: vaultPath })
+    await runGit(['config', 'user.name', 'blu-skill-manage'], { cwd: vaultPath })
+    await runGit(['config', 'user.email', 'blu-skill-manage@localhost'], { cwd: vaultPath })
 
     // If the remote actually had commits we would have cloned successfully, so
     // we don't try to pull here. An init'd empty vault is the correct state.
@@ -293,8 +293,8 @@ export async function commitAndPush(
   const vaultPath = vaultDirFor(config)
 
   // Make sure committer identity exists even for a pre-existing clone
-  await runGit(['config', 'user.name', 'Skill Hub'], { cwd: vaultPath })
-  await runGit(['config', 'user.email', 'skill-hub@localhost'], { cwd: vaultPath })
+  await runGit(['config', 'user.name', 'blu-skill-manage'], { cwd: vaultPath })
+  await runGit(['config', 'user.email', 'blu-skill-manage@localhost'], { cwd: vaultPath })
 
   const add = await runGit(['add', '-A'], { cwd: vaultPath })
   if (add.code !== 0) {

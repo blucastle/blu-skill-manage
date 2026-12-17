@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { SourceBadge, ScopeBadge } from './SourceBadge'
+import { UsageSummary } from './Usage'
+import { SourceBadge, ScopeBadge, AgentBadge } from './SourceBadge'
 import { SkillEditor } from './SkillEditor'
 import { VersionHistory } from './VersionHistory'
 import type { Skill, Project } from '../hooks/useSkills'
@@ -125,6 +126,7 @@ export function SkillDetail({
             <div className="min-w-0">
               <h2 className="text-xl font-bold text-slate-100 truncate">/{skill.name}</h2>
               <div className="flex flex-wrap gap-2 mt-2">
+                <AgentBadge agent={skill.agent} />
                 <ScopeBadge scope={skill.scope} />
                 <SourceBadge source={skill.source} />
                 {!skill.enabled && (
@@ -183,15 +185,22 @@ export function SkillDetail({
             <p className="text-sm text-slate-300 leading-relaxed">{skill.description}</p>
           )}
 
+          <UsageSummary id={skill.id} detail />
+          {skill.readOnly && (
+            <p className="text-xs text-slate-400">ZCode 插件缓存只读，启用状态请在 ZCode 中查看。</p>
+          )}
+
           {/* Action buttons */}
-          <div className="flex flex-wrap gap-2">
-            <ActionButton
-              onClick={handleToggle}
-              loading={actionLoading === 'toggle'}
-              variant={skill.enabled ? 'warning' : 'success'}
-            >
-              {skill.enabled ? '禁用' : '启用'}
-            </ActionButton>
+          {!skill.readOnly && <div className="flex flex-wrap gap-2">
+            {skill.agent === 'claude-code' && (
+              <ActionButton
+                onClick={handleToggle}
+                loading={actionLoading === 'toggle'}
+                variant={skill.enabled ? 'warning' : 'success'}
+              >
+                {skill.enabled ? '禁用' : '启用'}
+              </ActionButton>
+            )}
             <ActionButton onClick={() => setEditing(true)}>编辑 SKILL.md</ActionButton>
             <ActionButton onClick={() => setShowVersions(true)} variant="default">
               版本历史
@@ -209,7 +218,7 @@ export function SkillDetail({
             ) : (
               <ActionButton onClick={() => setConfirmDelete(true)} variant="danger">删除</ActionButton>
             )}
-          </div>
+          </div>}
 
           {confirmDelete && (
             <div className="px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300">

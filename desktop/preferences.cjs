@@ -7,7 +7,10 @@ function registerPreferences() {
   const file = path.join(app.getPath('userData'), 'display.json')
   let current = {}
   try {
-    current = JSON.parse(fs.readFileSync(file, 'utf8')) || {}
+    const previous = path.join(app.getPath('appData'), 'Skill Hub Desktop', 'display.json')
+    const source = fs.existsSync(file) ? file : previous
+    current = JSON.parse(fs.readFileSync(source, 'utf8')) || {}
+    if (source === previous) fs.copyFileSync(previous, file, fs.constants.COPYFILE_EXCL)
   } catch (error) {
     if (error.code !== 'ENOENT') console.warn('无法读取显示设置', error.message)
   }

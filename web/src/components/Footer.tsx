@@ -18,7 +18,7 @@ export function Footer({ onAboutClick }: { onAboutClick: () => void }) {
           </button>
         </span>
         <span className="hidden sm:inline text-slate-800">·</span>
-        <span>Skill Hub Desktop v{__APP_VERSION__}</span>
+        <span>blu-skill-manage v{__APP_VERSION__}</span>
         <span className="hidden sm:inline text-slate-800">·</span>
         <a
           href={LINKS.x}

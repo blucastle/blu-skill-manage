@@ -379,7 +379,7 @@ function composeCommitMessage(changes: SkillChangeSummary[], hostname: string): 
   if (updated) parts.push(`~${updated}`)
   if (deleted) parts.push(`-${deleted}`)
   const summary = parts.length ? parts.join(' ') : 'no-op'
-  return `skill-hub upload: ${summary} (from ${hostname})`
+  return `blu-skill-manage upload: ${summary} (from ${hostname})`
 }
 
 async function removeEmptyDirs(root: string): Promise<void> {

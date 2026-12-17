@@ -15,7 +15,7 @@ export async function versionRoutes(app: FastifyInstance) {
     if (req.method !== 'POST') return
     const { skillPath } = req.body as { skillPath: string }
     const { skills } = await currentScan()
-    if (!skills.some((s) => s.path === skillPath || s.realPath === skillPath)) {
+    if (!skills.some((s) => !s.readOnly && (s.path === skillPath || s.realPath === skillPath))) {
       return reply.code(400).send({ ok: false, error: 'Skill 路径已变更，请重新扫描' })
     }
   })
