@@ -19,24 +19,16 @@ export function ConflictsView({ conflicts, onSkillClick, onDelete, busy }: Props
           <div className="flex-1 min-w-0">
             <h2 className="text-base font-semibold text-amber-300 flex items-center gap-2 mb-2">
               <span>⚠</span>
-              <span>同名 Skill 冲突</span>
+              <span>安装检查</span>
             </h2>
-            <p className="text-sm text-slate-200 leading-relaxed">
-              多个 Skill 使用同一个名字时,AI 工具(Claude Code / Codex 等)
-              <strong className="text-amber-300 font-semibold"> 无法判断加载哪一个</strong>,
-              常见表现是:调用时加载的不是你期望的版本,或某个 Skill 被静默忽略。
-            </p>
-            <p className="text-sm text-slate-200 leading-relaxed mt-2">
-              <strong className="text-amber-300 font-semibold">处理方式:</strong>
-              在每组中保留一个主版本,其他的<strong className="text-slate-100">移到回收站</strong>(7 天内可恢复)。
-            </p>
-            <p className="text-xs text-amber-200/80 leading-relaxed mt-2 bg-amber-500/10 rounded px-2 py-1.5 border border-amber-500/20">
-              ⓘ 注意:Claude Code 的「禁用」机制是按 <code className="font-mono bg-slate-950/50 px-1 rounded">skill 名字</code> 生效的,<strong>无法单独禁用某一个副本</strong>(禁用一个等于禁用同名的全部)。所以冲突只能通过删除多余副本来解决。
+            <p className="text-sm text-slate-300 leading-relaxed">
+              跨工具安装相同版本可以正常共存。不同版本会列出差异文件，同一工具在重叠范围内有多个同名目录时提示潜在覆盖。
+              点击详情查看安装位置和内容，项目定制版可以保留。
             </p>
           </div>
           <div className="text-right shrink-0 border-l border-amber-500/20 pl-4">
             <div className="text-3xl font-bold text-amber-300 tabular-nums leading-none">{conflicts.length}</div>
-            <div className="text-[11px] uppercase tracking-wider text-amber-200 mt-1">冲突组</div>
+            <div className="text-[11px] uppercase tracking-wider text-amber-200 mt-1">待检查</div>
             <div className="text-[11px] text-slate-400 mt-1">共 {total} 个 Skill</div>
           </div>
         </div>
@@ -45,8 +37,8 @@ export function ConflictsView({ conflicts, onSkillClick, onDelete, busy }: Props
       {conflicts.length === 0 && (
         <div className="text-center py-16 text-slate-500">
           <div className="text-4xl mb-3">✨</div>
-          <p className="text-sm">没有同名冲突</p>
-          <p className="text-xs text-slate-600 mt-1">所有 Skill 的名字都是唯一的</p>
+          <p className="text-sm">没有待检查项</p>
+          <p className="text-xs text-slate-600 mt-1">未发现版本差异、潜在覆盖或目录异常</p>
         </div>
       )}
 
@@ -84,10 +76,19 @@ function ConflictGroupCard({
           <span className="text-amber-400 shrink-0">⚠</span>
           <span className="text-sm font-semibold text-slate-100 truncate">/{group.name}</span>
           <span className="text-[11px] text-slate-500 shrink-0">·</span>
-          <span className="text-xs text-slate-400 shrink-0">{group.skills.length} 个同名副本</span>
+          <span className="text-xs text-slate-400 shrink-0">{group.skills.length} 个安装位置</span>
         </div>
       </div>
 
+      <div className="px-4 py-2 text-xs text-amber-400">
+        {group.issues.join(' · ')}
+        {group.changed.length > 0 && (
+          <details className="mt-2 text-slate-400">
+            <summary className="cursor-pointer">差异文件和目录（{group.changed.length}）</summary>
+            <pre className="max-h-40 overflow-auto py-2">{group.changed.join('\n')}</pre>
+          </details>
+        )}
+      </div>
       {/* Rows */}
       <div className="divide-y divide-slate-800/80">
         {group.skills.map((skill) => (
@@ -150,10 +151,10 @@ function ConflictRow({
         </button>
         <button
           onClick={() => onDelete(skill)}
-          disabled={isBusy || skill.readOnly}
+          disabled={isBusy || skill.readOnly || skill.linked}
           className="px-2.5 py-1 rounded-md text-[11px] bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-300 transition-colors disabled:opacity-40"
         >
-          {skill.readOnly ? '只读' : isBusy ? '处理中...' : '移到回收站'}
+          {skill.linked ? '共享中' : skill.readOnly ? '只读' : isBusy ? '处理中...' : '移到回收站'}
         </button>
       </div>
     </div>

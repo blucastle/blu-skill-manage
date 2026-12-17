@@ -7,6 +7,8 @@ import type { Skill, Project } from '../hooks/useSkills'
 
 interface SkillDetailProps {
   skill: Skill
+  installations: Skill[]
+  onSelect: (skill: Skill) => void
   projects: Project[]
   onClose: () => void
   onToggle: (skill: Skill, enabled: boolean) => Promise<void>
@@ -18,6 +20,8 @@ interface SkillDetailProps {
 
 export function SkillDetail({
   skill,
+  installations,
+  onSelect,
   projects,
   onClose,
   onToggle,
@@ -88,7 +92,7 @@ export function SkillDetail({
   if (showVersions) {
     return (
       <VersionHistory
-        skillPath={skill.path}
+        skillPath={skill.realPath}
         skillName={skill.name}
         onClose={() => setShowVersions(false)}
         onRollback={() => {
@@ -136,7 +140,7 @@ export function SkillDetail({
                 )}
                 {skill.hasConflict && (
                   <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-500/20 text-amber-400">
-                    冲突
+                    {skill.issues?.join(" · ")}
                   </span>
                 )}
               </div>
@@ -185,9 +189,21 @@ export function SkillDetail({
             <p className="text-sm text-slate-300 leading-relaxed">{skill.description}</p>
           )}
 
-          <UsageSummary id={skill.id} detail />
+          <UsageSummary id={skill.cardId ?? skill.id} detail />
+          {installations.length > 1 && (
+            <label className="block text-xs text-slate-400">
+              当前安装位置 · 共 {installations.length} 处
+              <select aria-label="当前安装位置" className="block mt-2 w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-slate-200"
+                value={skill.id} onChange={e => onSelect(installations.find(s => s.id === e.target.value)!)}>
+                {installations.map(s => <option key={s.id} value={s.id}>
+                  {s.cardId === skill.cardId ? '当前版本' : '其他版本'} · {s.agent} · {s.path}
+                </option>)}
+              </select>
+            </label>
+          )}
+          {skill.linked && <p className="text-xs text-indigo-400">此目录由多处共享，编辑会同时修改关联工具使用的内容。</p>}
           {skill.readOnly && (
-            <p className="text-xs text-slate-400">ZCode 插件缓存只读，启用状态请在 ZCode 中查看。</p>
+            <p className="text-xs text-slate-400">此位置只读，请在来源工具中检查。</p>
           )}
 
           {/* Action buttons */}
@@ -205,7 +221,7 @@ export function SkillDetail({
             <ActionButton onClick={() => setShowVersions(true)} variant="default">
               版本历史
             </ActionButton>
-            <ActionButton onClick={() => setShowActions(!showActions)}>
+            {!skill.linked && <><ActionButton onClick={() => setShowActions(!showActions)}>
               复制/移动
             </ActionButton>
             {confirmDelete ? (
@@ -218,6 +234,7 @@ export function SkillDetail({
             ) : (
               <ActionButton onClick={() => setConfirmDelete(true)} variant="danger">删除</ActionButton>
             )}
+            </>}
           </div>}
 
           {confirmDelete && (

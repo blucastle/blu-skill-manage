@@ -164,3 +164,37 @@ test('never used looks beyond the selected range, covers archives and excludes u
   assert.deepEqual(empty.unusedIds, [])
   assert.equal(empty.unknownCount, skills.length)
 })
+
+test('identical installs share a card and retain per-tool counts, different scripts split versions', async t => {
+  const { classifyInstallations } = await import('../server/scanner/installations.ts')
+  const home = await mkdtemp(path.join(os.tmpdir(), 'blu-cards-'))
+  t.after(() => rm(home, { recursive: true, force: true }))
+  const skills = []
+  for (const agent of ['workbuddy', 'codebuddy']) {
+    const root = path.join(home, '.' + agent)
+    const dir = path.join(root, 'skills', 'test')
+    await mkdir(path.join(dir, 'scripts'), { recursive: true })
+    await writeFile(path.join(dir, 'SKILL.md'), 'same')
+    await writeFile(path.join(dir, 'scripts/run'), 'v1')
+    await mkdir(path.join(root, 'projects'))
+    await writeFile(path.join(root, 'projects/s.jsonl'), JSON.stringify({
+      type: 'function_call', name: 'Skill', input: { skill: 'test' }, timestamp: Date.now() - 500,
+    }))
+    skills.push({ id: agent, agent, name: 'test', scope: 'global', realPath: dir, path: dir })
+  }
+  assert.deepEqual(await classifyInstallations(skills), [])
+  assert.equal(skills[1].status, '多端安装')
+  const report = await recentUsage(skills, 7, home)
+  assert.equal(report.counts.workbuddy.uses, 2)
+  assert.equal(report.byAgent.workbuddy.codebuddy.uses, 1)
+  await writeFile(path.join(skills[1].path, 'scripts/run'), 'v2')
+  const [issue] = await classifyInstallations(skills)
+  assert.deepEqual(issue.changed, ['scripts/run'])
+  assert.deepEqual(issue.issues, ['版本差异'])
+  skills[1].agent = 'workbuddy'
+  skills[1].scope = 'project'
+  assert.ok((await classifyInstallations(skills))[0].issues.includes('潜在覆盖'))
+  skills[1].realPath = skills[0].realPath
+  assert.deepEqual(await classifyInstallations(skills), [])
+  assert.equal(skills[1].status, '已共享')
+})

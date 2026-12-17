@@ -143,6 +143,7 @@ export async function manageRoutes(app: FastifyInstance) {
     const { sourcePath } = req.body
     const transfer = await resolveTransfer(req.body)
     if (!transfer) return { ok: false, error: 'Skill 名称或路径无效，请重新扫描' }
+    if ((await currentScan()).skills.some(s => s.path === sourcePath && s.linked)) return { ok: false, error: '请先解除共享' }
     const { realSource, targetDir } = transfer
 
     try {
@@ -172,7 +173,7 @@ export async function manageRoutes(app: FastifyInstance) {
     const skillPath = req.body.path
     const skillName = req.body.skillName
     const { skills } = await currentScan()
-    if (!skills.some((s) => s.id === req.params.id && s.path === skillPath && !s.readOnly)) {
+    if (!skills.some((s) => s.id === req.params.id && s.path === skillPath && !s.readOnly && !s.linked)) {
       return reply.code(400).send({ ok: false, error: 'Skill 路径已变更，请重新扫描' })
     }
 
@@ -205,7 +206,7 @@ export async function manageRoutes(app: FastifyInstance) {
     }[] = []
 
     const { skills } = await currentScan()
-    const paths = new Map(skills.filter((s) => !s.readOnly).map((s) => [s.id, s.path]))
+    const paths = new Map(skills.filter((s) => !s.readOnly && !s.status).map((s) => [s.id, s.path]))
     for (const item of items) {
       if (!item || typeof item.path !== 'string' || paths.get(item.id) !== item.path) {
         results.push({ id: item?.id || '(unknown)', ok: false, error: 'Skill 路径无效，请重新扫描' })

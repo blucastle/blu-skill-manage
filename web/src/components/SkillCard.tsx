@@ -74,11 +74,18 @@ export function SkillCard({ skill, onClick, selectMode, selected, onSelectToggle
           </h3>
         </div>
         <div className="flex gap-1 shrink-0 items-center">
-          <AgentBadge agent={skill.agent} />
+          {!skill.status && <AgentBadge agent={skill.agent} />}
+          {skill.status && <span className="text-[11px] font-medium text-indigo-400">{skill.status}</span>}
           <ScopeBadge scope={skill.scope} />
         </div>
       </div>
 
+      {(skill.status || skill.hasConflict) && (
+        <div className="flex flex-wrap items-center gap-1 mb-2">
+          {skill.status && skill.agents?.map(id => <AgentBadge key={id} agent={id} />)}
+          {skill.issues?.map(issue => <span key={issue} className="text-[11px] text-amber-400">{issue}</span>)}
+        </div>
+      )}
       {/* Description */}
       <p className="text-xs text-slate-400 line-clamp-2 mb-3 leading-relaxed min-h-[2.5rem]">
         {description || '无描述'}
@@ -93,7 +100,7 @@ export function SkillCard({ skill, onClick, selectMode, selected, onSelectToggle
           )}
         </div>
         <div className="flex items-center gap-2 text-xs text-slate-500">
-          {skill.readOnly && <span>缓存只读</span>}
+          {skill.readOnly && <span>只读</span>}
           {skill.symlinkTarget && (
             <span title={`→ ${skill.symlinkTarget}`}>🔗</span>
           )}
@@ -105,7 +112,7 @@ export function SkillCard({ skill, onClick, selectMode, selected, onSelectToggle
           )}
         </div>
       </div>
-      <UsageSummary id={skill.id} />
+      <UsageSummary id={skill.cardId ?? skill.id} />
     </div>
   )
 }

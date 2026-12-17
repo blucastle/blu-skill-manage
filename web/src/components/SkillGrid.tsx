@@ -33,7 +33,7 @@ export function SkillGrid({ skills, emptyMessage, groupBy, onSkillClick, selectM
       key={s.id}
       skill={s}
       onClick={onSkillClick}
-      selectMode={selectMode && !s.readOnly}
+      selectMode={selectMode && !s.readOnly && !s.status}
       selected={selectedIds?.has(s.id) ?? false}
       onSelectToggle={onSelectToggle}
     />

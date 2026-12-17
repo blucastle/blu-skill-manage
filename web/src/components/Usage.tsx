@@ -9,6 +9,7 @@ interface UsageReport {
   unusedIds?: string[]
   unknownCount?: number
   counts: UsageCounts
+  byAgent?: Record<string, UsageCounts>
   unavailable: string[]
 }
 
@@ -174,6 +175,15 @@ export function UsageSummary({ id, detail = false }: { id: string; detail?: bool
         <span>{sort === 'never' ? '全部历史' : '近 ' + days + ' 天'} · {entry ? <span className="font-medium text-indigo-400">使用 {entry.uses} 次</span> : empty}</span>
         {entry && <span>最近使用 {detail ? latest : relativeTime(entry.last, now)}</span>}
       </div>
+      {detail && entry && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {Object.entries(report?.byAgent?.[id] ?? {}).map(([agent, item]) => (
+            <span key={agent} className="rounded bg-slate-800 px-2 py-1 text-xs text-slate-300">
+              {getAgentMeta(agent).name} · 使用 {item.uses} 次（调用 {item.calls} · 读取 {item.reads}）
+            </span>
+          ))}
+        </div>
+      )}
       {detail && entry && (
         <div className="text-xs text-slate-400 mt-1">
           调用 {entry.calls} 次 · 读取 {entry.reads} 次

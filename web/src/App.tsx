@@ -123,7 +123,7 @@ function Workspace({ model }: { model: ReturnType<typeof useSkills> }) {
 
   useEffect(() => {
     if (!never || !selectedIds.size) return
-    const visible = new Set(skills.filter(skill => !skill.readOnly).map(skill => skill.id))
+    const visible = new Set(skills.filter(skill => !skill.readOnly && !skill.status).map(skill => skill.id))
     const remaining = new Set([...selectedIds].filter(id => visible.has(id)))
     if (remaining.size !== selectedIds.size) {
       setSelectedIds(remaining)
@@ -150,7 +150,7 @@ function Workspace({ model }: { model: ReturnType<typeof useSkills> }) {
   }, [])
 
   const selectAllVisible = () => {
-    setSelectedIds(new Set(skills.filter((s) => !s.readOnly).map((s) => s.id)))
+    setSelectedIds(new Set(skills.filter((s) => !s.readOnly && !s.status).map((s) => s.id)))
   }
 
   const clearSelection = () => {
@@ -403,7 +403,7 @@ function Workspace({ model }: { model: ReturnType<typeof useSkills> }) {
             busy={conflictRowBusy}
           />
         ) : view === 'dashboard' ? (
-          <Dashboard stats={stats} projects={projects} conflicts={conflicts} skills={allSkills} health={health} categories={categories} mergeSuggestions={mergeSuggestions} onSkillClick={setSelectedSkill} />
+          <Dashboard stats={stats} projects={projects} conflicts={conflicts} skills={allSkills.filter(s => s.id === s.cardId)} health={health} categories={categories} mergeSuggestions={mergeSuggestions} onSkillClick={setSelectedSkill} />
         ) : view === 'similar' ? (
           <SimilarView onSkillClick={setSelectedSkill} />
         ) : view === 'trash' ? (
@@ -479,11 +479,11 @@ function Workspace({ model }: { model: ReturnType<typeof useSkills> }) {
                     {conflicts.length > 0 && (
                       <button
                         onClick={() => setView('conflicts')}
-                        title="查看同名冲突详情与处理方式"
+                        title="查看版本差异、潜在覆盖和异常目录"
                         className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border transition-all bg-amber-500/10 border-amber-500/30 text-amber-300 hover:bg-amber-500/20"
                       >
                         <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                        <span>{conflicts.length} 组冲突 →</span>
+                        <span>{conflicts.length} 组待检查 →</span>
                       </button>
                     )}
                   </div>
@@ -540,6 +540,7 @@ function Workspace({ model }: { model: ReturnType<typeof useSkills> }) {
                       >
                         全选当前视图
                       </button>
+                      {skills.some(s => s.status) && <span className="text-xs text-slate-400">多端与共享技能请在详情中管理</span>}
                       {selectedIds.size > 0 && (
                         <button
                           onClick={clearSelection}
@@ -690,6 +691,9 @@ function Workspace({ model }: { model: ReturnType<typeof useSkills> }) {
       {/* Detail modal */}
       {selectedSkill && (
         <SkillDetail
+          key={selectedSkill.id}
+          installations={allSkills.filter(s => s.name === (allSkills.find(item => item.id === selectedSkill.id) ?? selectedSkill).name)}
+          onSelect={setSelectedSkill}
           skill={allSkills.find((skill) => skill.id === selectedSkill.id) ?? selectedSkill}
           projects={projects}
           onClose={() => setSelectedSkill(null)}

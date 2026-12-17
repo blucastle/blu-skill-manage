@@ -38,7 +38,7 @@ export async function similarityRoutes(app: FastifyInstance) {
     const ignored = await loadIgnored()
     const threshold = req.query.threshold ? parseFloat(req.query.threshold) : 0.25
 
-    const groups = detectSimilarSkills(result.skills, {
+    const groups = detectSimilarSkills(result.skills.filter(s => s.id === s.cardId), {
       threshold,
       ignoredPairs: ignored.map((p) => [p.a, p.b] as [string, string]),
     })

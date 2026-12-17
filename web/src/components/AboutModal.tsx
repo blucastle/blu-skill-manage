@@ -59,7 +59,7 @@ export function AboutModal({ open, onClose, stats, conflictCount }: Props) {
           <StatCell label="管理中" value={stats.total} />
           <StatCell label="全局" value={stats.global} />
           <StatCell label="项目级" value={stats.project} />
-          <StatCell label="冲突" value={conflictCount} warn={conflictCount > 0} />
+          <StatCell label="待检查" value={conflictCount} warn={conflictCount > 0} />
         </div>
 
         <a

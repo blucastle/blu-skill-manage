@@ -29,7 +29,7 @@ const IGNORED_EXTS = new Set([
 
 export function isSyncableSkill(skill: Skill): boolean {
   // Marketplace / plugin skills aren't "mine"
-  if (skill.scope === 'plugin') return false
+  if (skill.problem || skill.scope === 'plugin' || (skill.linked && skill.symlinkTarget)) return false
   // Framework-installed skills belong to the framework, not the user
   if (skill.source === 'newmax') return false
   if (skill.source === 'agents') return false

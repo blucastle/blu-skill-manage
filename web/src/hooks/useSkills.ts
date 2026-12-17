@@ -20,6 +20,13 @@ export interface Skill {
   files: string[]
   readOnly?: boolean
   enabled: boolean
+  cardId?: string
+  agents?: AgentId[]
+  installCount?: number
+  linked?: boolean
+  status?: string
+  issues?: string[]
+  problem?: string
   hasConflict: boolean
   lastModified: string
 }
@@ -40,8 +47,20 @@ export interface Project {
 }
 
 export interface ConflictGroup {
+  issues: string[]
+  changed: string[]
   name: string
   skills: Skill[]
+}
+
+function cardsFor(installs: Skill[]) {
+  const seen = new Set<string>()
+  return installs.filter(s => {
+    const key = s.cardId ?? s.id
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
 }
 
 export function useSkills() {
@@ -64,7 +83,7 @@ export function useSkills() {
       if (!res.ok) throw new Error(`本地服务返回 HTTP ${res.status}`)
       const data = await res.json()
       setAllSkills(data.skills)
-      setSkills(data.skills)
+      setSkills(cardsFor(data.skills))
       setStats(data.stats)
       setProjects(data.projects)
       setConflicts(data.conflicts)
@@ -110,7 +129,7 @@ export function useSkills() {
         )
       }
 
-      setSkills(filtered)
+      setSkills(cardsFor(filtered))
     },
     [allSkills],
   )

@@ -270,6 +270,9 @@ export async function applyDownload(
     const skillFiles = allFiles.filter((f) => f.startsWith(prefix))
     if (skillFiles.length === 0) continue
 
+    if ((await fs.lstat(targetDir).catch(() => null))?.isSymbolicLink()) {
+      return { ok: false, error: '目标是共享链接，请先解除共享再下载' }
+    }
     // Ensure target dir exists
     await fs.mkdir(targetDir, { recursive: true })
 

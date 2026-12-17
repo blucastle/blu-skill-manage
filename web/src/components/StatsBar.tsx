@@ -21,7 +21,7 @@ export function StatsBar({ stats, projects, conflicts, health }: StatsBarProps) 
     { label: '项目级', value: stats.project, color: 'text-amber-400', bg: 'from-amber-950/40 to-slate-800/50' },
     { label: '来源', value: Object.keys(stats.bySource).length, color: 'text-cyan-400', bg: 'from-cyan-950/40 to-slate-800/50' },
     { label: '项目', value: projects.length, color: 'text-green-400', bg: 'from-green-950/40 to-slate-800/50' },
-    { label: '冲突', value: conflicts, color: conflicts > 0 ? 'text-amber-400' : 'text-slate-500', bg: conflicts > 0 ? 'from-amber-950/40 to-slate-800/50' : 'from-slate-800 to-slate-800/50' },
+    { label: '待检查', value: conflicts, color: conflicts > 0 ? 'text-amber-400' : 'text-slate-500', bg: conflicts > 0 ? 'from-amber-950/40 to-slate-800/50' : 'from-slate-800 to-slate-800/50' },
   ]
 
   return (

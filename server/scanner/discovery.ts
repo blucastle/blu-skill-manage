@@ -4,6 +4,7 @@ import path from 'path'
 import os from 'os'
 import crypto from 'crypto'
 import { parseSkillMd, listSkillFiles, getSkillMdPath } from './parser.js'
+import { classifyInstallations, groupByCard } from './installations.js'
 import { resolveSymlink, identifySource } from './symlink.js'
 import {
   AGENTS,
@@ -85,6 +86,7 @@ async function scanSkillDir(
   }
 
   for (const entry of entries) {
+    if (entry.name.startsWith('.blu-tmp-')) continue
     const entryPath = path.join(skillDir, entry.name)
 
     const symlinkInfo = await resolveSymlink(entryPath)
@@ -95,10 +97,11 @@ async function scanSkillDir(
       const stat = await fs.stat(realPath)
       isDir = stat.isDirectory()
     } catch {
-      continue
+      if (!symlinkInfo.isSymlink) continue
     }
 
-    if (!isDir) continue
+    const broken = !isDir && symlinkInfo.isSymlink
+    if (!isDir && !broken) continue
 
     const skillMdPath = getSkillMdPath(realPath)
     let skillMdExists = false
@@ -107,10 +110,7 @@ async function scanSkillDir(
       skillMdExists = true
     } catch {}
 
-    if (!skillMdExists) {
-      const files = await listSkillFiles(realPath)
-      if (files.length === 0) continue
-    }
+    if (!skillMdExists && !broken && entry.name.startsWith('.')) continue
 
     let frontmatter = {}
     let content = ''
@@ -140,9 +140,9 @@ async function scanSkillDir(
     const skillName = toSafeString((safeFrontmatter as any).name) || entry.name
     const description = toSafeString((safeFrontmatter as any).description)
 
-    // Frontmatter `agent:` overrides the path-based guess when it's a known id.
+    // An installation belongs to its directory. Frontmatter is only a hint for extra paths.
     const fmAgent = toSafeString((safeFrontmatter as any).agent).toLowerCase().trim()
-    const resolvedAgent: AgentId = fmAgent && isValidAgentId(fmAgent) ? fmAgent : agent
+    const resolvedAgent: AgentId = agent === 'unknown' && fmAgent && isValidAgentId(fmAgent) ? fmAgent : agent
 
     skills.push({
       id: makeId(entryPath),
@@ -160,7 +160,8 @@ async function scanSkillDir(
       frontmatter: safeFrontmatter as any,
       content: toSafeString(rawContent || content),
       files,
-      readOnly: scope === 'plugin' && agent === 'zcode',
+      problem: broken ? '链接失效' : !skillMdExists ? '缺少 SKILL.md' : !rawContent ? 'SKILL.md 无法解析' : undefined,
+      readOnly: broken || !skillMdExists || (scope === 'plugin' && agent === 'zcode'),
       enabled: resolvedAgent !== 'claude-code' || !disabledSkills?.has(skillName),
       hasConflict: false,
       lastModified,
@@ -330,28 +331,6 @@ async function discoverPluginSkillDirs(): Promise<string[]> {
   return result
 }
 
-function detectConflicts(skills: Skill[]): ConflictGroup[] {
-  const byName = new Map<string, Skill[]>()
-  for (const skill of skills) {
-    const existing = byName.get(skill.name) || []
-    existing.push(skill)
-    byName.set(skill.name, existing)
-  }
-
-  const conflicts: ConflictGroup[] = []
-  for (const [name, group] of byName) {
-    if (group.length > 1) {
-      // Same-name entries that resolve to the same physical path are symlinks
-      // pointing at one shared skill — not a real conflict.
-      const realPaths = new Set(group.map((s) => s.realPath))
-      if (realPaths.size <= 1) continue
-      group.forEach((s) => (s.hasConflict = true))
-      conflicts.push({ name, skills: group })
-    }
-  }
-  return conflicts
-}
-
 function parseExtraPaths(): string[] {
   const raw = process.env.BLU_SKILL_MANAGE_EXTRA_PATHS
   if (!raw) return []
@@ -462,20 +441,16 @@ export async function fullScan(): Promise<ScanResult> {
     )
   }
 
-  // Deduplicate by realPath (symlinks can point to the same skill from multiple roots)
-  const seen = new Set<string>()
-  const dedupedSkills: Skill[] = []
-  for (const s of allSkills) {
-    if (seen.has(s.realPath)) continue
-    seen.add(s.realPath)
-    dedupedSkills.push(s)
+  // Keep each installation for path-specific actions and tool attribution.
+  const installations = [...new Map(allSkills.map(s => [s.id, s])).values()]
+  const conflicts = await classifyInstallations(installations)
+  const groups = groupByCard(installations)
+  const cards = [...groups.values()].map(group => group[0])
+  const { skills: classifiedSkills, categories, mergeSuggestions, byCategory } = classifyAll(cards)
+  for (const group of groups.values()) for (const s of group) s.category = group[0].category
+  for (const project of projects) {
+    project.skillCount = groupByCard(installations.filter(s => s.projectPath === project.path)).size
   }
-
-  const conflicts = detectConflicts(dedupedSkills)
-
-  // Classify skills into categories + generate merge suggestions
-  const { skills: classifiedSkills, categories, mergeSuggestions, byCategory } =
-    classifyAll(dedupedSkills)
 
   // Similarity detection (used by health check)
   const similarGroups = detectSimilarSkills(classifiedSkills)
@@ -483,7 +458,7 @@ export async function fullScan(): Promise<ScanResult> {
   // Health diagnostics
   const health = computeHealth(
     classifiedSkills,
-    conflicts,
+    conflicts.filter(g => g.issues.some(issue => issue !== '版本差异')),
     similarGroups,
     categories,
     mergeSuggestions,
@@ -491,13 +466,13 @@ export async function fullScan(): Promise<ScanResult> {
 
   const bySource: Record<string, number> = {}
   const byAgent: Record<string, number> = {}
-  for (const s of classifiedSkills) {
-    bySource[s.source] = (bySource[s.source] || 0) + 1
-    byAgent[s.agent] = (byAgent[s.agent] || 0) + 1
+  for (const group of groups.values()) {
+    for (const source of new Set(group.map(s => s.source))) bySource[source] = (bySource[source] || 0) + 1
+    for (const agent of new Set(group.map(s => s.agent))) byAgent[agent] = (byAgent[agent] || 0) + 1
   }
 
   return {
-    skills: classifiedSkills,
+    skills: installations,
     projects,
     conflicts,
     categories,
@@ -505,8 +480,8 @@ export async function fullScan(): Promise<ScanResult> {
     health,
     stats: {
       total: classifiedSkills.length,
-      global: classifiedSkills.filter((s) => s.scope === 'global').length,
-      project: classifiedSkills.filter((s) => s.scope === 'project').length,
+      global: groupByCard(installations.filter(s => s.scope === 'global')).size,
+      project: groupByCard(installations.filter(s => s.scope === 'project')).size,
       bySource,
       byAgent,
       byCategory,

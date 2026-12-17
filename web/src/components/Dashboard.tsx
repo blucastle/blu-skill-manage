@@ -87,7 +87,7 @@ export function Dashboard({ stats, projects, conflicts, skills, health, categori
 
       {/* Conflicts */}
       {conflicts.length > 0 && (
-        <Card title={`冲突检测 (${conflicts.length} 组)`} accent="amber">
+        <Card title={`安装检查 (${conflicts.length} 组)`} accent="amber">
           <div className="space-y-3">
             {conflicts.map((group) => (
               <div
@@ -97,7 +97,7 @@ export function Dashboard({ stats, projects, conflicts, skills, health, categori
                 <div className="flex items-center gap-2 mb-2">
                   <span className="text-amber-400 text-sm font-semibold">/{group.name}</span>
                   <span className="text-[11px] text-amber-500/70 bg-amber-500/10 px-2 py-0.5 rounded-full">
-                    {group.skills.length} 个冲突
+                    {group.skills.length} 个安装位置
                   </span>
                 </div>
                 <div className="space-y-1">

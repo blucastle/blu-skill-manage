@@ -35,6 +35,13 @@ export interface Skill {
   files: string[]
   readOnly?: boolean
   enabled: boolean
+  cardId?: string
+  agents?: AgentId[]
+  installCount?: number
+  linked?: boolean
+  status?: string
+  issues?: string[]
+  problem?: string
   hasConflict: boolean
   lastModified: string
 }
@@ -46,6 +53,8 @@ export interface Project {
 }
 
 export interface ConflictGroup {
+  issues: string[]
+  changed: string[]
   name: string
   skills: Skill[]
 }

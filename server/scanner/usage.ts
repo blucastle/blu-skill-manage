@@ -4,6 +4,7 @@ import { createInterface } from 'node:readline'
 import os from 'node:os'
 import path from 'node:path'
 import { glob } from 'glob'
+import { groupByCard } from './installations.js'
 import type { Skill } from '../types.js'
 import type { AgentId } from './agents.js'
 
@@ -179,6 +180,7 @@ export async function recentUsage(skills: Skill[], days: number | 'all', home = 
   const byPath = new Map<string, Skill>()
   const byName = new Map<string, Skill | null>()
   const counts: Record<string, Count> = {}
+  const byAgent: Record<string, Record<string, Count>> = {}
   const seen = new Set<string>()
   const tasks = new Set<string>()
   const fallback = new Map<string, { total: Count; times: number[] }>()
@@ -191,7 +193,8 @@ export async function recentUsage(skills: Skill[], days: number | 'all', home = 
   for (const skill of skills) {
     for (const root of [skill.path, skill.realPath]) byPath.set(normalize(path.join(root, 'SKILL.md')), skill)
     const key = skill.agent + '/' + skill.name
-    byName.set(key, byName.has(key) ? null : skill)
+    const existing = byName.get(key)
+    byName.set(key, existing === undefined || (existing && existing.cardId && existing.cardId === skill.cardId) ? skill : null)
   }
   function count(agent: AgentId, events: Event[]) {
     for (const event of events) {
@@ -203,13 +206,15 @@ export async function recentUsage(skills: Skill[], days: number | 'all', home = 
       if (skill === null) ambiguous.add(nameKey)
       if (!skill) continue
       if (days === 'all') usedPaths.add(normalize(skill.realPath))
-      const scope = JSON.stringify([agent, event.session, skill.id])
+      const card = skill.cardId ?? skill.id
+      const scope = JSON.stringify([agent, event.session, card])
       if (event.id) {
         const key = scope + (event.file ? ':read:' : ':call:') + event.id
         if (seen.has(key)) continue
         seen.add(key)
       }
-      const total = counts[skill.id] ??= { uses: 0, calls: 0, reads: 0, last: 0 }
+      const perTool = byAgent[card] ??= {}
+      const total = perTool[agent] ??= { uses: 0, calls: 0, reads: 0, last: 0 }
       if (event.file) total.reads++
       else total.calls++
       total.last = Math.max(event.time, total.last)
@@ -250,13 +255,23 @@ export async function recentUsage(skills: Skill[], days: number | 'all', home = 
       total.uses++
     }
   }
+  for (const [id, tools] of Object.entries(byAgent)) {
+    const total = counts[id] = { uses: 0, calls: 0, reads: 0, last: 0 }
+    for (const item of Object.values(tools)) {
+      total.uses += item.uses
+      total.calls += item.calls
+      total.reads += item.reads
+      total.last = Math.max(total.last, item.last)
+    }
+  }
+  const groups = groupByCard(skills)
   // No history for the tool, unreadable logs or ambiguous matches are unknown,
   // not evidence that the skill was never used.
-  const unusedIds = days === 'all' ? skills.filter(skill =>
-    observed.has(skill.agent) && !unavailable.has(skill.agent) &&
-    !counts[skill.id] && !usedPaths.has(normalize(skill.realPath)) &&
-    !ambiguous.has(skill.agent + '/' + skill.name)
-  ).map(skill => skill.id) : undefined
-  const unknownCount = unusedIds ? skills.length - unusedIds.length - Object.keys(counts).length : undefined
-  return { days, counts, unavailable: [...unavailable], unusedIds, unknownCount }
+  const unusedIds = days === 'all' ? [...groups].filter(([id, members]) =>
+    !counts[id] && members.every(skill => !skill.problem && observed.has(skill.agent) &&
+      !unavailable.has(skill.agent) && !usedPaths.has(normalize(skill.realPath)) &&
+      !ambiguous.has(skill.agent + '/' + skill.name))
+  ).map(([id]) => id) : undefined
+  const unknownCount = unusedIds ? groups.size - unusedIds.length - Object.keys(counts).length : undefined
+  return { days, counts, byAgent, unavailable: [...unavailable], unusedIds, unknownCount }
 }
