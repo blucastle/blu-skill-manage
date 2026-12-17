@@ -1,10 +1,10 @@
 import { SkillCard } from './SkillCard'
-import { useSortedSkills } from './Usage'
 import { getCategoryMeta } from './CategoryBadge'
 import type { Skill } from '../hooks/useSkills'
 
 interface SkillGridProps {
   skills: Skill[]
+  emptyMessage: string
   groupBy: 'none' | 'scope' | 'source' | 'project' | 'category'
   onSkillClick: (skill: Skill) => void
   selectMode?: boolean
@@ -27,8 +27,7 @@ const groupLabels: Record<string, Record<string, string>> = {
   },
 }
 
-export function SkillGrid({ skills, groupBy, onSkillClick, selectMode, selectedIds, onSelectToggle }: SkillGridProps) {
-  const sortedSkills = useSortedSkills(skills)
+export function SkillGrid({ skills, emptyMessage, groupBy, onSkillClick, selectMode, selectedIds, onSelectToggle }: SkillGridProps) {
   const renderCard = (s: Skill) => (
     <SkillCard
       key={s.id}
@@ -43,7 +42,7 @@ export function SkillGrid({ skills, groupBy, onSkillClick, selectMode, selectedI
   if (skills.length === 0) {
     return (
       <div className="flex items-center justify-center h-48">
-        <p className="text-slate-500 text-sm">没有匹配的 Skills</p>
+        <p className="text-slate-500 text-sm">{emptyMessage}</p>
       </div>
     )
   }
@@ -51,7 +50,7 @@ export function SkillGrid({ skills, groupBy, onSkillClick, selectMode, selectedI
   if (groupBy === 'none') {
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-        {sortedSkills.map(renderCard)}
+        {skills.map(renderCard)}
       </div>
     )
   }
@@ -59,7 +58,7 @@ export function SkillGrid({ skills, groupBy, onSkillClick, selectMode, selectedI
   // Group skills
   const groups = new Map<string, Skill[]>()
 
-  for (const skill of sortedSkills) {
+  for (const skill of skills) {
     let key: string
     if (groupBy === 'project') {
       key = skill.scope === 'project' ? (skill.projectName || '未知项目') : '全局'

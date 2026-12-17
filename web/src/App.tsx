@@ -1,4 +1,4 @@
-import { UsageProvider, UsageToolbar } from './components/Usage'
+import { UsageProvider, UsageToolbar, useSortedSkills } from './components/Usage'
 import { useEffect, useState, useCallback } from 'react'
 import { FolderSearch, Layers3 } from 'lucide-react'
 import { Diagnostics } from './components/Diagnostics'
@@ -22,7 +22,17 @@ type GroupBy = 'none' | 'scope' | 'source' | 'project' | 'category'
 type View = 'skills' | 'similar' | 'dashboard' | 'trash' | 'sync' | 'conflicts'
 
 function App() {
-  const { allSkills, skills, stats, projects, conflicts, categories, health, mergeSuggestions, loading, error, scan, filterSkills } = useSkills()
+  const model = useSkills()
+  return (
+    <UsageProvider skills={model.allSkills}>
+      <Workspace model={model} />
+    </UsageProvider>
+  )
+}
+
+function Workspace({ model }: { model: ReturnType<typeof useSkills> }) {
+  const { allSkills, stats, projects, conflicts, categories, health, mergeSuggestions, loading, error, scan, filterSkills } = model
+  const { skills, emptyMessage, never } = useSortedSkills(model.skills)
   const { theme, toggle: toggleTheme } = useTheme()
 
   const [view, setView] = useState<View>('skills')
@@ -104,6 +114,22 @@ function App() {
     setProjectFilter(project)
     if (project !== 'all') setScopeFilter('all')
   }
+
+  // A history filter must never leave hidden cards selected for a bulk action.
+  useEffect(() => {
+    setSelectedIds(new Set())
+    setBulkDeleteConfirm(false)
+  }, [never])
+
+  useEffect(() => {
+    if (!never || !selectedIds.size) return
+    const visible = new Set(skills.filter(skill => !skill.readOnly).map(skill => skill.id))
+    const remaining = new Set([...selectedIds].filter(id => visible.has(id)))
+    if (remaining.size !== selectedIds.size) {
+      setSelectedIds(remaining)
+      setBulkDeleteConfirm(false)
+    }
+  }, [never, skills, selectedIds])
 
   // Batch selection handlers
   const toggleSelectMode = () => {
@@ -215,7 +241,7 @@ function App() {
   }, [selectMode, bulkDeleteConfirm])
 
   return (
-    <UsageProvider skills={allSkills}>
+    <>
       {/* Header */}
       <header className="border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md sticky top-0 z-40">
         <div className="max-w-[1400px] mx-auto px-6 py-3.5 flex items-center justify-between">
@@ -591,6 +617,7 @@ function App() {
                 ) : (
                   <SkillGrid
                     skills={skills}
+                    emptyMessage={emptyMessage}
                     groupBy={groupBy}
                     onSkillClick={setSelectedSkill}
                     selectMode={selectMode}
@@ -720,7 +747,7 @@ function App() {
           }}
         />
       )}
-    </UsageProvider>
+    </>
   )
 }
 

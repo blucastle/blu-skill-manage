@@ -28,8 +28,8 @@ export async function skillRoutes(app: FastifyInstance) {
 
   // History parsing runs separately so a cold log scan never delays the list.
   app.get<{ Querystring: { days?: string } }>('/api/usage', async (request, reply) => {
-    const days = Number(request.query.days ?? 7)
-    if (!Number.isSafeInteger(days) || days < 1) {
+    const days = request.query.days === 'all' ? 'all' : Number(request.query.days ?? 7)
+    if (days !== 'all' && (!Number.isSafeInteger(days) || days < 1)) {
       return reply.code(400).send({ error: '统计天数必须为正整数' })
     }
     const site = request.headers['sec-fetch-site']

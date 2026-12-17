@@ -170,9 +170,12 @@ async function zcodeHistory(home: string, cutoff: number): Promise<Event[]> {
   }
 }
 
-export async function recentUsage(skills: Skill[], days: number, home = os.homedir()) {
+export async function recentUsage(skills: Skill[], days: number | 'all', home = os.homedir()) {
   const now = Date.now()
-  const cutoff = now - days * day
+  const cutoff = days === 'all' ? 0 : now - days * day
+  const observed = new Set<AgentId>()
+  const ambiguous = new Set<string>()
+  const usedPaths = new Set<string>()
   const byPath = new Map<string, Skill>()
   const byName = new Map<string, Skill | null>()
   const counts: Record<string, Count> = {}
@@ -193,8 +196,13 @@ export async function recentUsage(skills: Skill[], days: number, home = os.homed
   function count(agent: AgentId, events: Event[]) {
     for (const event of events) {
       if (event.time < cutoff || event.time > now) continue
-      const skill = event.file ? byPath.get(normalize(event.file)) : byName.get(agent + '/' + event.skill)
+      observed.add(agent)
+      const nameKey = agent + '/' + event.skill
+      const fileKey = event.file ? normalize(event.file) : undefined
+      const skill = fileKey ? byPath.get(fileKey) : byName.get(nameKey)
+      if (skill === null) ambiguous.add(nameKey)
       if (!skill) continue
+      if (days === 'all') usedPaths.add(normalize(skill.realPath))
       const scope = JSON.stringify([agent, event.session, skill.id])
       if (event.id) {
         const key = scope + (event.file ? ':read:' : ':call:') + event.id
@@ -221,7 +229,8 @@ export async function recentUsage(skills: Skill[], days: number, home = os.homed
   }
 
   for (const [agent, pattern] of histories) {
-    const logs = await glob(pattern, {
+    const sources = days === 'all' && agent === 'codex' ? [pattern, '.codex/archived_sessions/**/*.jsonl'] : pattern
+    const logs = await glob(sources, {
       cwd: home, absolute: true, dot: true, nodir: true,
       ignore: ['**/tool-results/**', '**/*rollback*.jsonl'],
     }).catch(() => { unavailable.add(agent); return [] })
@@ -241,5 +250,13 @@ export async function recentUsage(skills: Skill[], days: number, home = os.homed
       total.uses++
     }
   }
-  return { days, counts, unavailable: [...unavailable] }
+  // No history for the tool, unreadable logs or ambiguous matches are unknown,
+  // not evidence that the skill was never used.
+  const unusedIds = days === 'all' ? skills.filter(skill =>
+    observed.has(skill.agent) && !unavailable.has(skill.agent) &&
+    !counts[skill.id] && !usedPaths.has(normalize(skill.realPath)) &&
+    !ambiguous.has(skill.agent + '/' + skill.name)
+  ).map(skill => skill.id) : undefined
+  const unknownCount = unusedIds ? skills.length - unusedIds.length - Object.keys(counts).length : undefined
+  return { days, counts, unavailable: [...unavailable], unusedIds, unknownCount }
 }

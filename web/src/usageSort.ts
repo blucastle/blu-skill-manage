@@ -1,7 +1,11 @@
-export type UsageSort = 'default' | 'uses-desc' | 'uses-asc' | 'last-desc' | 'last-asc'
+export type UsageSort = 'default' | 'uses-desc' | 'uses-asc' | 'last-desc' | 'last-asc' | 'never'
 export type UsageCounts = Record<string, { uses: number; calls: number; reads: number; last: number }>
 
-export function sortByUsage<T extends { id: string }>(skills: T[], counts: UsageCounts | undefined, sort: UsageSort): T[] {
+export function sortByUsage<T extends { id: string }>(skills: T[], counts: UsageCounts | undefined, sort: UsageSort, unusedIds?: string[]): T[] {
+  if (sort === 'never') {
+    const eligible = new Set(unusedIds)
+    return skills.filter(skill => eligible.has(skill.id))
+  }
   if (!counts || sort === 'default') return skills
   const metric = sort.startsWith('uses') ? 'uses' : 'last'
   const direction = sort.endsWith('asc') ? 1 : -1

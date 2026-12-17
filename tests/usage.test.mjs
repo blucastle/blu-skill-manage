@@ -128,3 +128,39 @@ test('ZCode groups assistant messages by parent request without losing call/read
   }
   assert.deepEqual(await count(), { uses: 2, calls: 1, reads: 2, last: now })
 })
+
+test('never used looks beyond the selected range, covers archives and excludes uncertain matches', async t => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'blu-unused-'))
+  t.after(() => rm(home, { recursive: true, force: true }))
+  const sessions = path.join(home, '.codex/sessions')
+  const archive = path.join(home, '.codex/archived_sessions')
+  await Promise.all([sessions, archive].map(dir => mkdir(dir, { recursive: true })))
+  const skill = (id, name = id, agent = 'codex') => ({
+    id, name, agent, path: path.join(home, id), realPath: path.join(home, id),
+  })
+  const skills = [
+    skill('unused'), skill('old'), skill('archived'), skill('a', 'same'), skill('b', 'same'),
+    skill('no-history', 'other', 'workbuddy'), { ...skill('alias'), realPath: path.join(home, 'old') },
+  ]
+  const call = name => JSON.stringify({
+    type: 'function_call', name: 'Skill', input: { skill: name }, timestamp: Date.now() - 90 * 86400000,
+  })
+  const run = path.join(sessions, 'run.jsonl')
+  await writeFile(run, [call('old'), call('same')].join('\n'))
+  await writeFile(path.join(archive, 'older.jsonl'), call('archived'))
+  const month = await recentUsage(skills, 30, home)
+  assert.deepEqual(month.counts, {})
+  assert.deepEqual(sortByUsage(skills, undefined, 'never'), [])
+  const all = await recentUsage(skills, 'all', home)
+  assert.deepEqual(all.unusedIds, ['unused'])
+  assert.equal(all.unknownCount, 4)
+  assert.deepEqual(sortByUsage(skills, all.counts, 'never', all.unusedIds), [skills[0]])
+  assert.deepEqual(sortByUsage(skills.slice(1), all.counts, 'never', all.unusedIds), [])
+  await appendFile(run, '\n' + call('unused'))
+  assert.deepEqual((await recentUsage(skills, 'all', home)).unusedIds, [])
+  await writeFile(run, '')
+  await writeFile(path.join(archive, 'older.jsonl'), '')
+  const empty = await recentUsage(skills, 'all', home)
+  assert.deepEqual(empty.unusedIds, [])
+  assert.equal(empty.unknownCount, skills.length)
+})

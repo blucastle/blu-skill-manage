@@ -5,7 +5,9 @@ import { getAgentMeta } from '../agents'
 import type { Skill } from '../hooks/useSkills'
 
 interface UsageReport {
-  days: number
+  days: number | 'all'
+  unusedIds?: string[]
+  unknownCount?: number
   counts: UsageCounts
   unavailable: string[]
 }
@@ -30,23 +32,25 @@ export function UsageProvider({ skills, children }: { skills: Skill[]; children:
   }, [])
   const [days, setDays] = useState(7)
   const [sort, setSort] = useState<UsageSort>('default')
-  const [report, setReport] = useState<UsageReport | null>(null)
+  const range = sort === 'never' ? 'all' : days
+  const [result, setResult] = useState<{ skills: Skill[]; data: UsageReport } | null>(null)
+  const report = result?.skills === skills && result.data.days === range ? result.data : null
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
-    setReport(null)
+    setResult(null)
     setFailed(false)
     if (!skills.length) return
     const controller = new AbortController()
     const { signal } = controller
     async function refresh() {
       try {
-        const response = await fetch('/api/usage?days=' + days, { signal })
+        const response = await fetch('/api/usage?days=' + range, { signal })
         if (!response.ok) throw new Error()
         const data = await response.json()
         if (!signal.aborted) {
           setNow(Date.now())
-          setReport(data)
+          setResult({ skills, data })
         }
       } catch {
         if (!signal.aborted) setFailed(true)
@@ -54,18 +58,22 @@ export function UsageProvider({ skills, children }: { skills: Skill[]; children:
     }
     void refresh()
     return () => controller.abort()
-  }, [skills, days])
+  }, [skills, range])
 
   return (
-    <Usage.Provider value={{ now, days, setDays, sort, setSort, report: report?.days === days ? report : null, failed }}>
+    <Usage.Provider value={{ now, days, setDays, sort, setSort, report, failed }}>
       <div className="min-h-screen bg-slate-950">{children}</div>
     </Usage.Provider>
   )
 }
 
 export function useSortedSkills(skills: Skill[]) {
-  const { report, sort } = useContext(Usage)!
-  return useMemo(() => sortByUsage(skills, report?.counts, sort), [skills, report, sort])
+  const { report, sort, failed } = useContext(Usage)!
+  const visible = useMemo(() => sortByUsage(skills, report?.counts, sort, report?.unusedIds), [skills, report, sort])
+  const never = sort === 'never'
+  const emptyMessage = !never ? '没有匹配的 Skills' : failed ? '历史读取失败，请重新扫描' :
+    !report ? '正在检查全部本地历史…' : '当前筛选下没有符合条件的技能'
+  return { skills: visible, emptyMessage, never }
 }
 
 const presets = [7, 14, 30]
@@ -73,6 +81,7 @@ const control = 'rounded-md border border-slate-700 bg-slate-900 p-1 text-slate-
 
 export function UsageToolbar({ onRank }: { onRank: () => void }) {
   const { days, setDays, sort, setSort, report, failed } = useContext(Usage)!
+  const never = sort === 'never'
   const [custom, setCustom] = useState(false)
   const unavailable = report?.unavailable.map(id => getAgentMeta(id).name).join('、')
   const counts = Object.values(report?.counts ?? {})
@@ -85,19 +94,21 @@ export function UsageToolbar({ onRank }: { onRank: () => void }) {
         <select
           aria-label="使用记录时间范围"
           className={control}
-          value={custom ? 'custom' : days}
+          disabled={never}
+          value={never ? 'all' : custom ? 'custom' : days}
           onChange={event => {
             const value = event.target.value
             setCustom(value === 'custom')
             if (value !== 'custom') setDays(Number(value))
           }}
         >
+          {never && <option value="all">全部历史</option>}
           {presets.map(n => <option key={n} value={n}>近 {n} 天</option>)}
           {!presets.includes(days) && <option value={days}>近 {days} 天</option>}
           <option value="custom">自定义</option>
         </select>
       </label>
-      {custom && (
+      {!never && custom && (
         <form className="inline-flex items-center gap-1" onSubmit={event => {
           event.preventDefault()
           setDays(Number(new FormData(event.currentTarget).get('days')))
@@ -109,19 +120,25 @@ export function UsageToolbar({ onRank }: { onRank: () => void }) {
           <button type="submit" className="rounded-md bg-indigo-600 px-2 py-1 text-white hover:bg-indigo-500">应用</button>
         </form>
       )}
-      <select aria-label="使用频率排序" className={control} value={sort} onChange={event => {
-        const next = event.target.value as UsageSort
-        if (sort === 'default' && next !== 'default') onRank()
-        setSort(next)
-      }}>
-        <option value="default">默认排序</option>
-        <option value="uses-desc">最常使用</option>
-        <option value="uses-asc">最少使用</option>
-        <option value="last-desc">最近使用</option>
-        <option value="last-asc">最久未使用</option>
-      </select>
+      <label className="inline-flex items-center gap-2 text-slate-300">
+        排序
+        <select aria-label="使用频率排序" className={control} value={sort} onChange={event => {
+          const next = event.target.value as UsageSort
+          if (sort === 'default' && next !== 'default') onRank()
+          setCustom(false)
+          setSort(next)
+        }}>
+          <option value="default">默认排序</option>
+          <option value="uses-desc">最常使用</option>
+          <option value="uses-asc">最少使用</option>
+          <option value="last-desc">最近使用</option>
+          <option value="last-asc">最久未使用</option>
+          <option value="never">从未使用</option>
+        </select>
+      </label>
       <span role="status">
-        {failed ? '读取失败，请重新扫描' : !report ? '正在统计本地记录…' :
+        {failed ? '读取失败，请重新扫描' : !report ? (never ? '首次检查全部历史可能需要一些时间…' : '正在统计本地记录…') :
+          never ? '全部技能 · 无使用记录 ' + report.unusedIds?.length + ' 个 · 无法判断 ' + report.unknownCount + ' 个（已排除）' :
           uses ? '全部技能 · 使用 ' + uses + ' 次' : '暂无可核实的记录'}
       </span>
       {unavailable && <span className="text-amber-400">{unavailable} 部分记录不可用</span>}
@@ -130,7 +147,7 @@ export function UsageToolbar({ onRank }: { onRank: () => void }) {
         <p className="max-w-md py-2 leading-5">
           同一工具、同一会话的一轮任务中，同一技能只计一次。仅有 SKILL.md 读取请求也计入，详情保留调用和读取次数。
           缺少任务标识时，同一会话内从首次请求起 60 秒内的记录合并，无法识别会话时逐条统计。
-          记录仅代表使用迹象，不能确认执行成功。排序只看所选时段，暂无记录的技能排在末尾。
+          记录仅代表使用迹象，不能确认执行成功。常规排序只看所选时段，暂无记录的技能排在末尾。「从未使用」会检查全部可查历史，排除缺少可识别记录的工具、读取失败和同名归属不明的情况。已清理或未记录的使用无法判断。
         </p>
       </details>
     </div>
@@ -146,7 +163,7 @@ function relativeTime(last: number, now: number) {
 }
 
 export function UsageSummary({ id, detail = false }: { id: string; detail?: boolean }) {
-  const { report, days, failed, now } = useContext(Usage)!
+  const { report, days, failed, now, sort } = useContext(Usage)!
   const entry = report?.counts[id]
   const latest = entry ? new Date(entry.last).toLocaleString('zh-CN', { hour12: false }) : ''
   const empty = failed ? '统计失败' : report ? '暂无记录' : '统计中…'
@@ -154,7 +171,7 @@ export function UsageSummary({ id, detail = false }: { id: string; detail?: bool
     <div className={detail ? 'text-sm text-slate-300' : 'mt-3 pt-2 border-t border-slate-700/50 text-xs text-slate-400'}
       title={entry ? '最近使用 ' + latest : undefined}>
       <div className="flex flex-wrap justify-between gap-x-2 gap-y-1">
-        <span>近 {days} 天 · {entry ? <span className="font-medium text-indigo-400">使用 {entry.uses} 次</span> : empty}</span>
+        <span>{sort === 'never' ? '全部历史' : '近 ' + days + ' 天'} · {entry ? <span className="font-medium text-indigo-400">使用 {entry.uses} 次</span> : empty}</span>
         {entry && <span>最近使用 {detail ? latest : relativeTime(entry.last, now)}</span>}
       </div>
       {detail && entry && (
