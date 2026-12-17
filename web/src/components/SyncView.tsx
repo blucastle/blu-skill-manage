@@ -175,7 +175,7 @@ function ConnectForm({ onConnected }: { onConnected: () => void }) {
         />
         <p className="text-[11px] text-slate-600 mt-1.5">
           <a
-            href="https://github.com/settings/tokens/new?description=Skill%20Hub&scopes=repo"
+            href="https://github.com/settings/tokens/new?description=blu-skill-manage&scopes=repo"
             target="_blank"
             rel="noreferrer"
             className="text-indigo-400 hover:text-indigo-300 underline"
@@ -183,7 +183,7 @@ function ConnectForm({ onConnected }: { onConnected: () => void }) {
             在此创建 Token
           </a>{' '}
           — 需要 <code className="text-slate-400 bg-slate-950 px-1 rounded">repo</code> scope(或
-          Fine-grained 的 Contents: Read & Write)。Token 会保存在 ~/.config/skill-hub/credentials.json
+          Fine-grained 的 Contents: Read & Write)。Token 会保存在 ~/.config/blu-skill-manage/credentials.json
           (权限 600),仅本机可读。
         </p>
       </div>

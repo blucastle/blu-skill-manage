@@ -5,7 +5,7 @@ import os from 'os'
 /**
  * Sync config (GitHub repo URL + PAT).
  *
- * Stored at ~/.config/skill-hub/credentials.json with mode 0600. Same security
+ * Stored at ~/.config/blu-skill-manage/credentials.json with mode 0600. Same security
  * model as ~/.netrc or ~/.config/gh/hosts.yml — readable only by the current
  * user. v2 can upgrade to the OS keychain if users ask.
  */
@@ -29,7 +29,7 @@ export interface PublicSyncConfig {
   lastValidatedAt: string | null
 }
 
-const CONFIG_DIR = path.join(os.homedir(), '.config', 'skill-hub')
+const CONFIG_DIR = path.join(os.homedir(), '.config', 'blu-skill-manage')
 const CONFIG_PATH = path.join(CONFIG_DIR, 'credentials.json')
 
 export async function readConfig(): Promise<SyncConfig | null> {

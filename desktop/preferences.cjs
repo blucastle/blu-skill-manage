@@ -4,13 +4,10 @@ const path = require('node:path')
 
 // The desktop service uses a new origin each launch. Persist only display settings.
 function registerPreferences() {
-  const file = path.join(app.getPath('userData'), 'display.json')
+  const file = path.join(app.getPath('userData'), 'preferences.json')
   let current = {}
   try {
-    const previous = path.join(app.getPath('appData'), 'Skill Hub Desktop', 'display.json')
-    const source = fs.existsSync(file) ? file : previous
-    current = JSON.parse(fs.readFileSync(source, 'utf8')) || {}
-    if (source === previous) fs.copyFileSync(previous, file, fs.constants.COPYFILE_EXCL)
+    current = JSON.parse(fs.readFileSync(file, 'utf8')) || {}
   } catch (error) {
     if (error.code !== 'ENOENT') console.warn('无法读取显示设置', error.message)
   }

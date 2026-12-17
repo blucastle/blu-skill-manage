@@ -2,7 +2,7 @@
  * Skill Version Store
  *
  * 设计思路：类 Git 的轻量级版本管理
- * - 每个 Skill 的版本存储在 ~/.skill-hub/versions/<skill-hash>/
+ * - 每个 Skill 的版本存储在 ~/.blu-skill-manage/versions/<skill-hash>/
  * - 每个版本是一个 JSON 文件，包含完整快照 + 元数据
  * - 支持：创建快照、查看历史、对比 diff、回滚
  */
@@ -11,7 +11,7 @@ import path from 'path'
 import os from 'os'
 import crypto from 'crypto'
 
-const STORE_ROOT = path.join(os.homedir(), '.skill-hub', 'versions')
+const STORE_ROOT = path.join(os.homedir(), '.blu-skill-manage', 'versions')
 
 export interface VersionMeta {
   id: string            // 短 hash，类似 git commit id

@@ -1,6 +1,6 @@
 {
   "name": "blu-skill-manage",
-  "version": "0.4.0-preview.2",
+  "version": "0.4.0-preview.3",
   "productName": "blu-skill-manage",
   "description": "在桌面上查看和管理本机 AI 编程工具的 Skills",
   "private": true,
@@ -11,9 +11,7 @@
   "main": "desktop/main.cjs",
   "type": "module",
   "bin": {
-    "blu-skill-manage": "bin/cli.js",
-    "claude-skill-hub": "bin/cli.js",
-    "skill-hub": "bin/cli.js"
+    "blu-skill-manage": "bin/cli.js"
   },
   "files": [
     "desktop",

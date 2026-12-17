@@ -45,7 +45,7 @@ function App() {
   const [aboutOpen, setAboutOpen] = useState<boolean>(false)
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('skill-hub:sidebar') !== 'closed'
+      return localStorage.getItem('blu-skill-manage:sidebar') !== 'closed'
     } catch {
       return true
     }
@@ -53,8 +53,8 @@ function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('skill-hub:sidebar', sidebarOpen ? 'open' : 'closed')
-      window.dispatchEvent(new Event('skill-hub:preferences'))
+      localStorage.setItem('blu-skill-manage:sidebar', sidebarOpen ? 'open' : 'closed')
+      window.dispatchEvent(new Event('blu-skill-manage:preferences'))
     } catch {}
   }, [sidebarOpen])
 
@@ -422,7 +422,7 @@ function App() {
 
               {/* Main */}
               <main className="flex-1 min-w-0">
-                {stats.total > 0 && <UsageToolbar />}
+                {stats.total > 0 && <UsageToolbar onRank={() => setGroupBy('none')} />}
                 {/* Toolbar */}
                 <div className="flex flex-wrap items-center gap-2 justify-between mb-4">
                   <div className="flex items-center gap-2">

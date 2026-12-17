@@ -94,14 +94,11 @@ async function planUpload(
 
   const vaultPath = vaultDirFor(config)
 
-  // Walk the vault as it currently is, hash each file. Skip .skillhub and
-  // .gitignore — we manage those separately and don't want to accidentally
-  // delete them if the user has an empty skill set.
+  // Keep hidden top-level vault metadata outside the skill diff.
   const existingFiles = await listVaultFiles(vaultPath)
   const existingHashes = new Map<string, string>()
   for (const rel of existingFiles) {
-    if (rel === '.gitignore') continue
-    if (rel.startsWith('.skillhub/')) continue
+    if (rel.startsWith('.')) continue
     const content = await readVaultFile(vaultPath, rel)
     if (content == null) continue
     existingHashes.set(rel, sha1(content))
@@ -310,7 +307,7 @@ export async function executeUpload(
   //  1. write / update every planned file
   //  2. delete files listed in toDelete
   //  3. write default .gitignore if missing
-  //  4. update .skillhub/manifest.json
+  //  4. update .blu-skill-manage/manifest.json
 
   for (const [, f] of plan.planned) {
     if (f.source.loaded && f.source.text != null) {
@@ -337,7 +334,7 @@ export async function executeUpload(
 
   // Write manifest
   const manifest = buildManifest(os.hostname())
-  await writeVaultFile(plan.vaultPath, '.skillhub/manifest.json', JSON.stringify(manifest, null, 2) + '\n')
+  await writeVaultFile(plan.vaultPath, '.blu-skill-manage/manifest.json', JSON.stringify(manifest, null, 2) + '\n')
 
   // Commit + push
   const message = composeCommitMessage(plan.skillChanges, os.hostname())

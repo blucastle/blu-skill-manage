@@ -6,7 +6,7 @@ import { detectSimilarSkills } from '../scanner/similarity.js'
 import { getCachedResult } from './skills.js'
 import { fullScan } from '../scanner/discovery.js'
 
-const STORE_DIR = path.join(os.homedir(), '.claude', 'skill-hub')
+const STORE_DIR = path.join(os.homedir(), '.blu-skill-manage')
 const IGNORED_FILE = path.join(STORE_DIR, 'ignored-pairs.json')
 
 interface IgnoredPair {

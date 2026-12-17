@@ -4,6 +4,24 @@ import { appendFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { recentUsage } from '../server/scanner/usage.ts'
+import { sortByUsage } from '../web/src/usageSort.ts'
+
+test('usage ranking separates reads and calls, keeps ties stable and puts missing records last', () => {
+  const skills = Object.freeze(['none', 'read', 'a', 'b', 'c'].map(id => ({ id })))
+  const counts = {
+    read: { reads: 3, calls: 0, last: 1 },
+    a: { reads: 0, calls: 2, last: 1 },
+    b: { reads: 1, calls: 4, last: 2 },
+    c: { reads: 0, calls: 2, last: 3 },
+  }
+  const order = sort => sortByUsage(skills, counts, sort).map(skill => skill.id)
+  assert.deepEqual(order('calls-desc'), ['b', 'a', 'c', 'none', 'read'])
+  assert.deepEqual(order('calls-asc'), ['a', 'c', 'b', 'none', 'read'])
+  assert.deepEqual(order('reads-desc'), ['read', 'b', 'none', 'a', 'c'])
+  assert.deepEqual(order('reads-asc'), ['b', 'read', 'none', 'a', 'c'])
+  assert.equal(sortByUsage(skills, counts, 'default'), skills)
+  assert.equal(sortByUsage(skills, undefined, 'calls-desc'), skills)
+})
 
 test('refresh counts dated requests once and skips ambiguous names and conversation text', async t => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'blu-usage-'))
@@ -33,6 +51,8 @@ test('refresh counts dated requests once and skips ambiguous names and conversat
     c: { calls: 1, reads: 0, last: now },
   })
   assert.equal((await recentUsage(skills, 14, home)).counts.c.calls, 2)
+  assert.equal((await recentUsage(skills, 10, home)).counts.c.calls, 1)
+  assert.equal((await recentUsage(skills, 11, home)).counts.c.calls, 2)
   await appendFile(log, '\n' + JSON.stringify({ ...call, id: 'new' }))
   assert.equal((await recentUsage(skills, 7, home)).counts.c.calls, 2)
   await writeFile(log, JSON.stringify(read))

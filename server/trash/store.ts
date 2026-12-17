@@ -1,7 +1,7 @@
 /**
  * Skill Trash (Recycle Bin)
  *
- * 设计：软删除 → ~/.skill-hub/trash/<id>/
+ * 设计：软删除 → ~/.blu-skill-manage/trash/<id>/
  *   - 普通目录：整个 skill 目录被 rename 进 trash/<id>/payload/
  *   - 符号链接：不搬运实际文件，只在 meta 里记录 target，还原时重建 symlink
  *   - meta: trash/<id>/.trash-meta.json
@@ -15,7 +15,7 @@ import crypto from 'crypto'
 function trashRoot(): string {
   // Read HOME lazily so tests can override process.env.HOME between calls.
   const home = process.env.HOME || process.env.USERPROFILE || os.homedir()
-  return path.join(home, '.skill-hub', 'trash')
+  return path.join(home, '.blu-skill-manage', 'trash')
 }
 export const TRASH_TTL_MS = 7 * 24 * 60 * 60 * 1000
 

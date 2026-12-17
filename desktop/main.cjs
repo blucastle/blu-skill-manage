@@ -3,7 +3,7 @@ const { randomBytes } = require('node:crypto')
 const path = require('node:path')
 
 const isMac = process.platform === 'darwin'
-const externalOrigins = new Set(['https://github.com', 'https://x.com', 'https://web.okjike.com'])
+const externalOrigins = new Set(['https://github.com'])
 let mainWindow
 
 function installMenu() {
@@ -96,8 +96,8 @@ function startService(win) {
       env: {
         ...process.env,
         PORT: '0',
-        SKILL_HUB_NO_OPEN: '1',
-        SKILL_HUB_DESKTOP_TOKEN: token,
+        BLU_SKILL_MANAGE_NO_OPEN: '1',
+        BLU_SKILL_MANAGE_DESKTOP_TOKEN: token,
       },
     })
   } catch (error) {
@@ -119,7 +119,7 @@ function startService(win) {
     // Add credentials in the network layer so renderer JavaScript never sees them.
     webRequest.onBeforeSendHeaders(({ url, requestHeaders }, callback) => {
       if (!url.startsWith(origin + '/') && url !== socket) return callback({ cancel: true })
-      requestHeaders['x-skill-hub-token'] = token
+      requestHeaders['x-blu-skill-manage-token'] = token
       callback({ requestHeaders })
     })
     try {

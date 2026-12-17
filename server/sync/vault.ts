@@ -6,7 +6,7 @@ import type { SyncConfig } from './config.js'
 
 /**
  * Git-backed vault. The vault is a plain clone of the user's GitHub repo at
- * ~/.local/share/skill-hub/vault/<owner>__<name>/. It's separate from the
+ * ~/.local/share/blu-skill-manage/vault/<owner>__<name>/. It's separate from the
  * live skills directories (`~/.claude/skills/`, etc.) so:
  *   - the file watcher doesn't see half-written merges
  *   - a failed push doesn't corrupt live skills
@@ -21,7 +21,7 @@ import type { SyncConfig } from './config.js'
 function vaultRoot(): string {
   // Read HOME lazily — tests may override process.env.HOME between calls.
   const home = process.env.HOME || process.env.USERPROFILE || os.homedir()
-  return path.join(home, '.local', 'share', 'skill-hub', 'vault')
+  return path.join(home, '.local', 'share', 'blu-skill-manage', 'vault')
 }
 
 export function vaultDirFor(config: Pick<SyncConfig, 'owner' | 'name'>): string {
@@ -51,11 +51,11 @@ export async function runGit(args: string[], opts: RunOpts = {}): Promise<GitRes
 
   const finalArgs: string[] = []
   if (opts.token) {
-    env.SKILLHUB_GIT_TOKEN = opts.token
+    env.BLU_SKILL_MANAGE_GIT_TOKEN = opts.token
     // Inline credential helper: reads username/password from env at invocation time.
     finalArgs.push(
       '-c',
-      `credential.helper=!f() { echo username=x-access-token; echo password=$SKILLHUB_GIT_TOKEN; }; f`,
+      `credential.helper=!f() { echo username=x-access-token; echo password=$BLU_SKILL_MANAGE_GIT_TOKEN; }; f`,
     )
   }
   finalArgs.push(...args)

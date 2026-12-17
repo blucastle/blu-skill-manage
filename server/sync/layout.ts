@@ -183,7 +183,7 @@ Thumbs.db
 `
 
 /**
- * Vault layout metadata. Written as .skillhub/manifest.json on first upload.
+ * Vault layout metadata. Written as .blu-skill-manage/manifest.json on first upload.
  * Lets future versions introspect the schema.
  */
 export interface VaultManifest {

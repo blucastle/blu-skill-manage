@@ -12,7 +12,7 @@ import { isSyncableSkill, materializeSkill, buildManifest, DEFAULT_GITIGNORE } f
  *   1. Stage files into a temp dir under the same <agent>/<name>/ layout
  *      used by the GitHub vault, so a tarball can be symmetrically restored
  *      by extracting into a fresh vault.
- *   2. Add README.md + .skillhub/manifest.json + .gitignore.
+ *   2. Add README.md + .blu-skill-manage/manifest.json + .gitignore.
  *   3. Shell out to `tar -czf` to create the archive.
  *   4. Read the archive into a Buffer for Fastify to send.
  *   5. Clean up staging.
@@ -26,7 +26,7 @@ created by blu-skill-manage (https://github.com/blucastle/blu-skill-manage).
 Layout:
   <agent>/<skill-name>/SKILL.md
   <agent>/<skill-name>/... supporting files ...
-  .skillhub/manifest.json   metadata about this archive
+  .blu-skill-manage/manifest.json   metadata about this archive
 
 To restore manually: copy each <agent>/<skill> directory into the matching
 agent skills directory on your machine:
@@ -58,7 +58,7 @@ export async function buildExportTarball(skills: Skill[]): Promise<ExportResult 
 
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')
   const rootName = `blu-skill-manage-backup-${stamp}`
-  const stagingBase = await fs.mkdtemp(path.join(os.tmpdir(), 'skillhub-export-'))
+  const stagingBase = await fs.mkdtemp(path.join(os.tmpdir(), 'blu-skill-manage-export-'))
   const stagingRoot = path.join(stagingBase, rootName)
   await fs.mkdir(stagingRoot, { recursive: true })
 
@@ -81,9 +81,9 @@ export async function buildExportTarball(skills: Skill[]): Promise<ExportResult 
 
     // Metadata
     await fs.writeFile(path.join(stagingRoot, 'README.md'), README_CONTENT)
-    await fs.mkdir(path.join(stagingRoot, '.skillhub'), { recursive: true })
+    await fs.mkdir(path.join(stagingRoot, '.blu-skill-manage'), { recursive: true })
     await fs.writeFile(
-      path.join(stagingRoot, '.skillhub', 'manifest.json'),
+      path.join(stagingRoot, '.blu-skill-manage', 'manifest.json'),
       JSON.stringify({ ...buildManifest(os.hostname()), exportedBy: 'tar' }, null, 2) + '\n',
     )
     await fs.writeFile(path.join(stagingRoot, '.gitignore'), DEFAULT_GITIGNORE)

@@ -29,7 +29,9 @@ export async function skillRoutes(app: FastifyInstance) {
   // History parsing runs separately so a cold log scan never delays the list.
   app.get<{ Querystring: { days?: string } }>('/api/usage', async (request, reply) => {
     const days = Number(request.query.days ?? 7)
-    if (![7, 14, 30].includes(days)) return reply.code(400).send({ error: '统计范围无效' })
+    if (!Number.isSafeInteger(days) || days < 1) {
+      return reply.code(400).send({ error: '统计天数必须为正整数' })
+    }
     const site = request.headers['sec-fetch-site']
     if (site && site !== 'same-origin' && site !== 'none') {
       return reply.code(403).send({ error: 'Forbidden' })
@@ -126,7 +128,7 @@ export async function skillRoutes(app: FastifyInstance) {
       cwd: process.cwd(),
       homedir: os.homedir(),
       env: {
-        SKILL_HUB_EXTRA_PATHS: process.env.SKILL_HUB_EXTRA_PATHS || null,
+        BLU_SKILL_MANAGE_EXTRA_PATHS: process.env.BLU_SKILL_MANAGE_EXTRA_PATHS || null,
         PORT: process.env.PORT || null,
       },
       scan: {

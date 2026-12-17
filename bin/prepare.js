@@ -15,7 +15,7 @@ if (fs.existsSync(built)) {
 }
 
 // Skip in CI/publish contexts where devDeps may be unavailable
-if (process.env.SKILL_HUB_SKIP_BUILD === '1') {
+if (process.env.BLU_SKILL_MANAGE_SKIP_BUILD === '1') {
   process.exit(0)
 }
 

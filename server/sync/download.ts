@@ -63,8 +63,7 @@ async function readRemoteSkills(vaultPath: string): Promise<Map<string, { files:
   const remote = new Map<string, { files: Map<string, string>; latestMtime: number }>()
   const files = await listVaultFiles(vaultPath)
   for (const rel of files) {
-    if (rel === '.gitignore') continue
-    if (rel.startsWith('.skillhub/')) continue
+    if (rel.startsWith('.')) continue
     const parts = rel.split('/')
     if (parts.length < 3) continue // need at least <agent>/<name>/<file>
     const key = `${parts[0]}/${parts[1]}`

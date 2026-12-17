@@ -6,7 +6,7 @@
  * dependencies.
  */
 
-// Built-in synonyms — extend via ~/.claude/skill-hub/synonyms.json if needed.
+// Built-in synonyms — extend via ~/.blu-skill-manage/synonyms.json if needed.
 export const BUILTIN_SYNONYMS: Record<string, string[]> = {
   小红书: ['xhs', 'rednote', '种草', '小红薯', 'xiaohongshu'],
   视频: ['video', 'vlog', 'movie', 'mp4'],

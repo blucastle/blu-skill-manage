@@ -21,7 +21,7 @@ const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
 const app = Fastify({ logger: false })
-const desktopToken = process.env.SKILL_HUB_DESKTOP_TOKEN
+const desktopToken = process.env.BLU_SKILL_MANAGE_DESKTOP_TOKEN
 const parentPort = (process as NodeJS.Process & {
   parentPort?: { postMessage(message: { type: 'ready'; port: number }): void }
 }).parentPort
@@ -30,9 +30,9 @@ const parentPort = (process as NodeJS.Process & {
 await app.register(websocket)
 if (desktopToken) {
   // Keep the credential out of subprocess environments (e.g. Git sync).
-  delete process.env.SKILL_HUB_DESKTOP_TOKEN
+  delete process.env.BLU_SKILL_MANAGE_DESKTOP_TOKEN
   app.addHook('onRequest', async (request, reply) => {
-    if (request.headers['x-skill-hub-token'] !== desktopToken) {
+    if (request.headers['x-blu-skill-manage-token'] !== desktopToken) {
       return reply.code(403).send({ error: 'Forbidden' })
     }
   })
@@ -181,7 +181,7 @@ async function showCliBanner(actualPort: number) {
   console.log(`👀 File watcher active`)
   console.log(`\x1b[90m💡 下次启动直接敲: \x1b[0m\x1b[36mblu-skill-manage\x1b[0m\x1b[90m  (或访问 ${url})\x1b[0m\n`)
 
-  if (staticRoot && process.env.SKILL_HUB_NO_OPEN !== '1') {
+  if (staticRoot && process.env.BLU_SKILL_MANAGE_NO_OPEN !== '1') {
     const { exec } = await import('child_process')
     const cmd = process.platform === 'darwin' ? 'open'
               : process.platform === 'win32' ? 'start'

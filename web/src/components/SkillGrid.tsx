@@ -1,4 +1,5 @@
 import { SkillCard } from './SkillCard'
+import { useSortedSkills } from './Usage'
 import { getCategoryMeta } from './CategoryBadge'
 import type { Skill } from '../hooks/useSkills'
 
@@ -27,6 +28,7 @@ const groupLabels: Record<string, Record<string, string>> = {
 }
 
 export function SkillGrid({ skills, groupBy, onSkillClick, selectMode, selectedIds, onSelectToggle }: SkillGridProps) {
+  const sortedSkills = useSortedSkills(skills)
   const renderCard = (s: Skill) => (
     <SkillCard
       key={s.id}
@@ -49,7 +51,7 @@ export function SkillGrid({ skills, groupBy, onSkillClick, selectMode, selectedI
   if (groupBy === 'none') {
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-        {skills.map(renderCard)}
+        {sortedSkills.map(renderCard)}
       </div>
     )
   }
@@ -57,7 +59,7 @@ export function SkillGrid({ skills, groupBy, onSkillClick, selectMode, selectedI
   // Group skills
   const groups = new Map<string, Skill[]>()
 
-  for (const skill of skills) {
+  for (const skill of sortedSkills) {
     let key: string
     if (groupBy === 'project') {
       key = skill.scope === 'project' ? (skill.projectName || '未知项目') : '全局'

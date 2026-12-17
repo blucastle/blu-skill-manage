@@ -353,7 +353,7 @@ function detectConflicts(skills: Skill[]): ConflictGroup[] {
 }
 
 function parseExtraPaths(): string[] {
-  const raw = process.env.SKILL_HUB_EXTRA_PATHS
+  const raw = process.env.BLU_SKILL_MANAGE_EXTRA_PATHS
   if (!raw) return []
   return raw
     .split(process.platform === 'win32' ? /[;,]/ : /[:,]/)
@@ -455,7 +455,7 @@ export async function fullScan(): Promise<ScanResult> {
     })
   }
 
-  // 4. Extra paths from SKILL_HUB_EXTRA_PATHS — agent unknown
+  // 4. Extra paths from BLU_SKILL_MANAGE_EXTRA_PATHS — agent unknown
   for (const extra of parseExtraPaths()) {
     allSkills.push(
       ...(await scanAndReport(`extra:${path.basename(extra)}`, extra, 'project', 'unknown')),
