@@ -1,6 +1,6 @@
 {
   "name": "blu-skill-manage",
-  "version": "0.4.0-preview.3",
+  "version": "0.4.0-preview.4",
   "productName": "blu-skill-manage",
   "description": "在桌面上查看和管理本机 AI 编程工具的 Skills",
   "private": true,

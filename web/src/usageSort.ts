@@ -1,9 +1,9 @@
-export type UsageSort = 'default' | 'calls-desc' | 'calls-asc' | 'reads-desc' | 'reads-asc'
-export type UsageCounts = Record<string, { calls: number; reads: number; last: number }>
+export type UsageSort = 'default' | 'uses-desc' | 'uses-asc' | 'last-desc' | 'last-asc'
+export type UsageCounts = Record<string, { uses: number; calls: number; reads: number; last: number }>
 
 export function sortByUsage<T extends { id: string }>(skills: T[], counts: UsageCounts | undefined, sort: UsageSort): T[] {
   if (!counts || sort === 'default') return skills
-  const metric = sort.startsWith('calls') ? 'calls' : 'reads'
+  const metric = sort.startsWith('uses') ? 'uses' : 'last'
   const direction = sort.endsWith('asc') ? 1 : -1
   return [...skills].sort((a, b) => {
     const left = counts[a.id]?.[metric] ?? 0

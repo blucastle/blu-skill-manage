@@ -22,13 +22,29 @@ interface Event {
   id?: string
   skill?: string
   file?: string
+  session?: string
+  task?: string
 }
 interface Count {
+  uses: number
   calls: number
   reads: number
   last: number
 }
 type Json = Record<string, any>
+
+function identifier(value: unknown): string | undefined {
+  if (typeof value === 'number') return String(value)
+  return typeof value === 'string' && value.length > 0 && value.length <= 256 ? value : undefined
+}
+
+// A tool result can also have role=user. It continues the current turn.
+function startsTurn(record: Json): boolean {
+  const message = record.type === 'response_item' ? record.payload : record.message ?? record
+  if ((message?.role ?? record.type) !== 'user' || record.isMeta || record.toolUseResult) return false
+  return !Array.isArray(message?.content) || !message.content.some((part: Json) =>
+    ['tool_result', 'toolResult', 'tool-result', 'function_call_output'].includes(part?.type))
+}
 
 function parseInput(value: unknown): Json {
   if (typeof value === 'string') {
@@ -95,10 +111,30 @@ async function readHistory(file: string, cutoff: number): Promise<Event[]> {
   if (cached?.size === info.size && cached.modified === info.mtimeMs) return cached.events
   const events: Event[] = []
   const lines = createInterface({ input: createReadStream(file), crlfDelay: Infinity })
+  const turns = new Map<string, string>()
+  let session = file
+  let lineNumber = 0
   for await (const line of lines) {
-    if (line.length > 2_000_000 || !/skill/i.test(line)) continue
+    lineNumber++
+    if (line.length > 2_000_000) continue
+    const mayUseSkill = /skill/i.test(line)
+    if (!mayUseSkill && !/"(?:user|task_started|turn_context|session_meta|session|turn_id|turnId|taskId|task_id)"/.test(line)) continue
     try {
-      events.push(...extract(JSON.parse(line)))
+      const record = JSON.parse(line)
+      const payload = record.payload ?? {}
+      const header = record.type === 'session_meta' ? payload.session_id ?? payload.id
+        : record.type === 'session' ? record.id : undefined
+      session = identifier(record.sessionId ?? record.session_id ?? header) ?? session
+      const turn = identifier(record.turn_id ?? record.turnId ?? record.task_id ?? record.taskId ??
+        payload.turn_id ?? payload.task_id ?? record.message?.turn_id ?? record.message?.turnId)
+      if (turn) turns.set(session, 'turn:' + turn)
+      else if (startsTurn(record)) {
+        turns.set(session, 'user:' + (identifier(record.uuid ?? record.id) ?? lineNumber))
+      }
+      if (!mayUseSkill) continue
+      for (const event of extract(record)) {
+        events.push({ ...event, session, task: turns.get(session) })
+      }
     } catch {
       // A live session can have an unfinished last line.
     }
@@ -113,13 +149,22 @@ async function zcodeHistory(home: string, cutoff: number): Promise<Event[]> {
   const { DatabaseSync } = await import('node:sqlite')
   const db = new DatabaseSync(file, { readOnly: true })
   try {
+    const columns = (table: string) => new Set(db.prepare('PRAGMA table_info(' + table + ')').all().map(c => c.name))
+    const parts = columns('part')
+    const messages = columns('message')
+    const canJoin = parts.has('message_id') && messages.has('id') && messages.has('data')
+    const session = parts.has('session_id') ? 'p.session_id' : "json_extract(p.data, '$.sessionID')"
+    const task = canJoin ? "json_extract(m.data, '$.parentID')" : 'NULL'
     const rows = db.prepare(
-      "SELECT time_created, json_extract(data, '$.callID') AS id, " +
-      "json_extract(data, '$.tool') AS name, json_extract(data, '$.state.input') AS input " +
-      "FROM part WHERE time_created >= ? AND json_valid(data) AND json_extract(data, '$.type') = 'tool' " +
-      "AND lower(json_extract(data, '$.tool')) IN ('skill','use_skill','read','readfile','read_file')"
+      'SELECT ' + session + ' AS session, ' + task + ' AS task, ' +
+      "p.time_created, json_extract(p.data, '$.callID') AS id, " +
+      "json_extract(p.data, '$.tool') AS name, json_extract(p.data, '$.state.input') AS input " +
+      'FROM part p ' + (canJoin ? 'LEFT JOIN message m ON m.id = p.message_id AND json_valid(m.data) ' : '') +
+      "WHERE p.time_created >= ? AND json_valid(p.data) AND json_extract(p.data, '$.type') = 'tool' " +
+      "AND lower(json_extract(p.data, '$.tool')) IN ('skill','use_skill','read','readfile','read_file')"
     ).all(cutoff)
-    return rows.flatMap(row => extract({ type: 'function_call', timestamp: row.time_created, ...row }))
+    return rows.flatMap(row => extract({ type: 'function_call', timestamp: row.time_created, ...row })
+      .map(event => ({ ...event, session: identifier(row.session), task: identifier(row.task) })))
   } finally {
     db.close()
   }
@@ -132,6 +177,8 @@ export async function recentUsage(skills: Skill[], days: number, home = os.homed
   const byName = new Map<string, Skill | null>()
   const counts: Record<string, Count> = {}
   const seen = new Set<string>()
+  const tasks = new Set<string>()
+  const fallback = new Map<string, { total: Count; times: number[] }>()
   const files = new Set<string>()
   const unavailable = new Set<AgentId>()
   function normalize(file: string) {
@@ -148,15 +195,28 @@ export async function recentUsage(skills: Skill[], days: number, home = os.homed
       if (event.time < cutoff || event.time > now) continue
       const skill = event.file ? byPath.get(normalize(event.file)) : byName.get(agent + '/' + event.skill)
       if (!skill) continue
+      const scope = JSON.stringify([agent, event.session, skill.id])
       if (event.id) {
-        const key = [agent, skill.id, event.id].join(':')
+        const key = scope + (event.file ? ':read:' : ':call:') + event.id
         if (seen.has(key)) continue
         seen.add(key)
       }
-      const total = counts[skill.id] ??= { calls: 0, reads: 0, last: 0 }
+      const total = counts[skill.id] ??= { uses: 0, calls: 0, reads: 0, last: 0 }
       if (event.file) total.reads++
       else total.calls++
       total.last = Math.max(event.time, total.last)
+      if (event.task) {
+        const key = scope + ':' + event.task
+        if (!tasks.has(key)) total.uses++
+        tasks.add(key)
+      } else if (event.session) {
+        const group = fallback.get(scope) ?? { total, times: [] }
+        group.times.push(event.time)
+        fallback.set(scope, group)
+      } else {
+        // Older databases may not identify sessions. Never merge unrelated sessions by time alone.
+        total.uses++
+      }
     }
   }
 
@@ -172,5 +232,14 @@ export async function recentUsage(skills: Skill[], days: number, home = os.homed
   }
   for (const file of cache.keys()) if (!files.has(file)) cache.delete(file)
   try { count('zcode', await zcodeHistory(home, cutoff)) } catch { unavailable.add('zcode') }
+  // Fixed windows anchored at the first event prevent an endless chain of merged uses.
+  for (const { total, times } of fallback.values()) {
+    let start = -Infinity
+    for (const time of times.sort((a, b) => a - b)) {
+      if (time - start < 60_000) continue
+      start = time
+      total.uses++
+    }
+  }
   return { days, counts, unavailable: [...unavailable] }
 }

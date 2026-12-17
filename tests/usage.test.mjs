@@ -2,25 +2,26 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { appendFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
+import { DatabaseSync } from 'node:sqlite'
 import path from 'node:path'
 import { recentUsage } from '../server/scanner/usage.ts'
 import { sortByUsage } from '../web/src/usageSort.ts'
 
-test('usage ranking separates reads and calls, keeps ties stable and puts missing records last', () => {
+test('rank by merged uses and latest timestamp, preserving ties and missing records', () => {
   const skills = Object.freeze(['none', 'read', 'a', 'b', 'c'].map(id => ({ id })))
   const counts = {
-    read: { reads: 3, calls: 0, last: 1 },
-    a: { reads: 0, calls: 2, last: 1 },
-    b: { reads: 1, calls: 4, last: 2 },
-    c: { reads: 0, calls: 2, last: 3 },
+    read: { uses: 3, reads: 3, calls: 0, last: 1 },
+    a: { uses: 1, reads: 0, calls: 2, last: 4 },
+    b: { uses: 2, reads: 1, calls: 4, last: 2 },
+    c: { uses: 1, reads: 0, calls: 2, last: 3 },
   }
   const order = sort => sortByUsage(skills, counts, sort).map(skill => skill.id)
-  assert.deepEqual(order('calls-desc'), ['b', 'a', 'c', 'none', 'read'])
-  assert.deepEqual(order('calls-asc'), ['a', 'c', 'b', 'none', 'read'])
-  assert.deepEqual(order('reads-desc'), ['read', 'b', 'none', 'a', 'c'])
-  assert.deepEqual(order('reads-asc'), ['b', 'read', 'none', 'a', 'c'])
+  assert.deepEqual(order('uses-desc'), ['read', 'b', 'a', 'c', 'none'])
+  assert.deepEqual(order('uses-asc'), ['a', 'c', 'b', 'read', 'none'])
+  assert.deepEqual(order('last-desc'), ['a', 'c', 'b', 'read', 'none'])
+  assert.deepEqual(order('last-asc'), ['read', 'b', 'c', 'a', 'none'])
   assert.equal(sortByUsage(skills, counts, 'default'), skills)
-  assert.equal(sortByUsage(skills, undefined, 'calls-desc'), skills)
+  assert.equal(sortByUsage(skills, undefined, 'uses-desc'), skills)
 })
 
 test('refresh counts dated requests once and skips ambiguous names and conversation text', async t => {
@@ -47,8 +48,8 @@ test('refresh counts dated requests once and skips ambiguous names and conversat
   await writeFile(log, rows.map(row => JSON.stringify(row)).join('\n') + '\n{"type":')
   const first = await recentUsage(skills, 7, home)
   assert.deepEqual(first.counts, {
-    b: { calls: 0, reads: 1, last: now },
-    c: { calls: 1, reads: 0, last: now },
+    b: { uses: 1, calls: 0, reads: 1, last: now },
+    c: { uses: 1, calls: 1, reads: 0, last: now },
   })
   assert.equal((await recentUsage(skills, 14, home)).counts.c.calls, 2)
   assert.equal((await recentUsage(skills, 10, home)).counts.c.calls, 1)
@@ -57,4 +58,73 @@ test('refresh counts dated requests once and skips ambiguous names and conversat
   assert.equal((await recentUsage(skills, 7, home)).counts.c.calls, 2)
   await writeFile(log, JSON.stringify(read))
   assert.equal((await recentUsage(skills, 7, home)).counts.c, undefined)
+})
+
+async function fixture(t, agent, dir) {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'blu-turns-'))
+  t.after(() => rm(home, { recursive: true, force: true }))
+  const logs = path.join(home, dir)
+  await mkdir(logs, { recursive: true })
+  const skill = { agent, id: 's', name: 'test', path: home, realPath: home }
+  const input = { file_path: path.join(home, 'SKILL.md') }
+  const now = Date.now() - 1000
+  const call = { type: 'function_call', name: 'Skill', input: { skill: 'test' }, timestamp: now }
+  const read = { ...call, name: 'Read', input }
+  const write = (rows, file = 'session.jsonl') =>
+    writeFile(path.join(logs, file), rows.map(row => JSON.stringify(row)).join('\n'))
+  const count = async () => {
+    const result = await recentUsage([skill], 7, home)
+    assert.deepEqual(result.unavailable, [])
+    return result.counts.s
+  }
+  return { logs, now, call, read, write, count }
+}
+
+test('one use per user turn, including a read-only turn and excluding tool results as boundaries', async t => {
+  const { now, call, read, write, count } = await fixture(t, 'claude-code', '.claude/projects')
+  const user = { type: 'user', message: { role: 'user', content: 'hello' } }
+  await write([
+    user, { ...call, id: 'a', timestamp: now - 120000 },
+    { type: 'user', message: { role: 'user', content: [{ type: 'tool_result' }] } },
+    { ...read, id: 'b', timestamp: now - 500 }, { ...read, id: 'b', timestamp: now - 500 },
+    { ...read, id: 'c' },
+    user, { ...read, id: 'd' },
+  ])
+  assert.deepEqual(await count(), { uses: 2, calls: 1, reads: 3, last: now })
+})
+
+test('explicit turn IDs merge across time and remain separate across sessions and turns', async t => {
+  const { now, call, read, write, count } = await fixture(t, 'codex', '.codex/sessions')
+  const turn = turn_id => ({ type: 'turn_context', payload: { turn_id } })
+  const item = (payload, timestamp = now) => ({ type: 'response_item', timestamp, payload })
+  await write([turn('a'), item(call, now - 90000), item(read), turn('b'), item(read)])
+  await write([turn('a'), item(call)], 'other.jsonl')
+  assert.deepEqual(await count(), { uses: 3, calls: 2, reads: 2, last: now })
+})
+
+test('fallback windows are sorted, fixed at 60 seconds and isolated by session', async t => {
+  const { now, call, read, write, count } = await fixture(t, 'workbuddy', '.workbuddy/projects')
+  await write([
+    { ...read, sessionId: 'a', id: 'x' },
+    { ...call, sessionId: 'a', timestamp: now - 60000 },
+    { ...read, sessionId: 'a', timestamp: now - 1000 },
+    { ...read, sessionId: 'b', id: 'x' },
+  ])
+  assert.deepEqual(await count(), { uses: 3, calls: 1, reads: 3, last: now })
+})
+
+test('ZCode groups assistant messages by parent request without losing call/read details', async t => {
+  const { logs, now, read, count } = await fixture(t, 'zcode', '.zcode/cli/db')
+  const db = new DatabaseSync(path.join(logs, 'db.sqlite'))
+  try {
+    db.exec('CREATE TABLE message(id TEXT PRIMARY KEY, data TEXT); CREATE TABLE part(session_id TEXT, message_id TEXT, time_created INTEGER, data TEXT)')
+    for (const [id, parentID, tool, time] of [['a', 'u1', 'Skill', now - 90000], ['b', 'u1', 'Read', now], ['c', 'u2', 'Read', now]]) {
+      db.prepare('INSERT INTO message VALUES (?, ?)').run(id, JSON.stringify({ parentID }))
+      const input = tool === 'Skill' ? { skill: 'test' } : read.input
+      db.prepare('INSERT INTO part VALUES (?, ?, ?, ?)').run('s', id, time, JSON.stringify({ type: 'tool', tool, callID: id, state: { input } }))
+    }
+  } finally {
+    db.close()
+  }
+  assert.deepEqual(await count(), { uses: 2, calls: 1, reads: 2, last: now })
 })
